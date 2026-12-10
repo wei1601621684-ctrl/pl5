@@ -33,6 +33,12 @@ def get(url, timeout=15):
         return r.read().decode("utf-8", "replace")
 
 
+def norm_issue(s):
+    """4001 与 04001 视为同一期，统一成不带前导零的形式"""
+    t = str(s).strip()
+    return str(int(t)) if t.isdigit() else t
+
+
 def digits5(s):
     d = re.sub(r"[^0-9]", "", str(s))
     return d[:5] if len(d) >= 5 else None
@@ -52,7 +58,7 @@ def from_sporttery(pages=2):
             num = digits5(it.get("lotteryDrawResult", ""))
             if not num:
                 continue
-            out.append([str(it.get("lotteryDrawNum", "")).strip(),
+            out.append([norm_issue(it.get("lotteryDrawNum", "")),
                         str(it.get("lotteryDrawTime", ""))[:10], num])
         if len(items) < 30:
             break
@@ -70,7 +76,7 @@ def from_500():
             continue
         num = digits5(mo.group(1))
         if num:
-            out.append([mi.group(1), mt.group(1) if mt else "", num])
+            out.append([norm_issue(mi.group(1)), mt.group(1) if mt else "", num])
     return out
 
 
@@ -102,19 +108,26 @@ def main():
     merged = {}
     for r in old:
         if r and len(r) >= 3:
-            merged[str(r[0])] = [str(r[0]), str(r[1]), str(r[2])]
+            merged[norm_issue(r[0])] = [norm_issue(r[0]), str(r[1]), str(r[2])]
     for r in got:
         merged[r[0]] = r
     rows = [merged[k] for k in sorted(merged, key=lambda x: int(x) if x.isdigit() else 0)]
     if not rows:
         print("！没有任何数据，放弃写入")
-        return 1
+        return 2
+    if not got:
+        # 所有数据源都失败：明确报错（Actions 会显示红叉），而不是假装成功
+        print("！所有数据源均抓取失败，未写入任何数据")
+        return 2
 
     os.makedirs(os.path.dirname(DATA), exist_ok=True)
     with open(DATA, "w", encoding="utf-8", newline="\n") as f:
         json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
     print("  已写入 %s（%d 期，最新 %s → %s）" % (
         os.path.relpath(DATA, ROOT), len(rows), rows[-1][0], rows[-1][2]))
+    old_last = old[-1][0] if old else "-"
+    print("  对比：原最新 %s 期 → 现最新 %s 期（%s）" % (
+        old_last, rows[-1][0], "有新增" if rows[-1][0] != old_last else "无新增"))
     return 0
 
 
