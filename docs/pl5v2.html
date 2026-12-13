@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#1e3c72">
 <meta name="format-detection" content="telephone=no">
-<title>排列五 · 拆解对照版</title>
+<title>排列五 · 双系统一四位对照版</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -76,7 +76,7 @@ td.k{color:#cfe0ff;text-align:left;font-size:13.5px}
  font-size:12.5px;color:#9fb3d1;flex:1 1 44%}
 .v2b b{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:21px;
  letter-spacing:4px;color:#ffd166;font-weight:700;margin-top:2px}
-.v2row{border-top:1px solid #22304a;padding:10px 0;font-size:13px;line-height:1.95}
+.v2row{border-top:1px solid #22304a;padding:9px 0;font-size:13px;line-height:1.9}
 .v2row:first-child{border-top:0}
 .v2m{font-family:ui-monospace,Menlo,Consolas,monospace;color:#cfe0ff;letter-spacing:1px}
 .v2c{display:inline-block;min-width:20px;text-align:center;border-radius:6px;padding:0 4px;
@@ -90,12 +90,14 @@ td.k{color:#cfe0ff;text-align:left;font-size:13.5px}
 .v2k s{display:block;text-decoration:none;font-size:11.5px;color:#8fa8cc;margin-top:3px}
 button.v2btn{flex:0 0 auto;width:auto;background:#243b6b;color:#cfe0ff;border:1px solid #3a5a96;
  border-radius:12px;padding:10px 16px;font-size:14px;font-weight:600}
+.v2win{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
+.v2win .on{background:#ffd166;color:#22314f;border-color:#ffd166}
 </style>
 </head>
 <body>
 <div class="hd">
-  <h1>排列五 · 拆解对照版</h1>
-  <p class="sub">全五位：马尔可夫转移 × 四则步长 × 经典公式 ｜ 单注拆解 ＋ 近30期对照</p>
+  <h1>排列五 · 双系统一四位对照版</h1>
+  <p class="sub">公式独立一四位 Top5 × 排四 Top5 ｜ 交集命中验证</p>
   <div class="kv">
     <span id="kvIss">期号 —</span>
     <span id="kvDate">开奖 —</span>
@@ -670,82 +672,245 @@ function buildAll() {
            q1: q1, q3: q3, spanTxt: spanTxt, cp: cpx };
 }
 
-/* ==================== 近 30 期推荐单注拆解对照 ==================== */
-function bt5Rows() {
-  var FULL = DATA.slice(), n = FULL.length, out = [], e;
-  for (e = Math.max(200, n - 30); e < n; e++) {
-    var R;
-    try {
-      DATA = FULL.slice(0, e);
-      R = buildAll();
-    } finally {
-      DATA = FULL;
+/* ==================== 公式独立 一四位 Top5 × 排四 Top5 双系统对照 ====================
+   ① 排五：classicPicks（和差胆 / 黄金分割 / 隔期合尾 / 和尾Top3 / 跨度 / 反转 / 对子 / 满九）
+      —— 纯公式，不含马尔可夫权重
+   ② 排四：符号动力学位置分 + 跨位斜连 4 + 一四位和尾 6 + 胆码 3（与排四页同权重）
+   两套均在“预测第 e 期时只用 0..e-1 期”下前向推演，杜绝未来函数
+*/
+
+/* 排四：符号动力学位置分 */
+function p4PosScores(ARR) {
+  var n = ARR.length, posScores = [], p, i, d;
+  for (p = 0; p < 4; p++) {
+    var syms = [];
+    for (i = 1; i < n; i++) {
+      var a = ARR[i][p], b = ARR[i - 1][p];
+      syms.push(a > b ? "U" : (a < b ? "D" : "S"));
     }
-    var sets = [[], [], [], [], []];
-    (R.bets || []).forEach(function (b) {
-      for (var p2 = 0; p2 < 5; p2++) {
-        if (sets[p2].indexOf(b.nums[p2]) < 0) sets[p2].push(b.nums[p2]);
+    var pat = syms.slice(-3).join(""), dirs = {}, digs = {};
+    for (i = 0; i < syms.length - 3; i++) {
+      if (syms.slice(i, i + 3).join("") === pat) {
+        var nd = syms[i + 3];
+        dirs[nd] = (dirs[nd] || 0) + 1;
+        var dg = ARR[i + 4][p];
+        digs[dg] = (digs[dg] || 0) + 1;
       }
-    });
-    sets.forEach(function (s) { s.sort(function (a, b) { return a - b; }); });
-    var act = FULL[e].n;
-    out.push({ iss: FULL[e].iss, date: FULL[e].date, act: act, bets: R.bets, sets: sets,
-      h: [0, 1, 2, 3, 4].map(function (p3) { return sets[p3].indexOf(act[p3]) >= 0; }) });
+    }
+    var tot = 0, dk;
+    for (dk in dirs) tot += dirs[dk];
+    var last = ARR[n - 1][p], sc = [];
+    for (d = 0; d < 10; d++) {
+      var dr = d > last ? "U" : (d < last ? "D" : "S");
+      var v = (tot ? ((dirs[dr] || 0) / tot) * 60 : 0) + ((digs[d] || 0) / (tot || 1)) * 40;
+      sc.push(Math.round(v * 10) / 10);
+    }
+    posScores.push(sc);
+  }
+  return posScores;
+}
+
+/* 排四：一四位 Top5（p1=万 0，p2=十 3） */
+function p4Top5(ARR) {
+  var posScores = p4PosScores(ARR), n = ARR.length, i, d1, d2;
+  var A = [], B = [], hw = [];
+  for (i = 0; i < n; i++) { A.push(ARR[i][0]); B.push(ARR[i][3]); }
+  for (i = 0; i < n; i++) hw.push((A[i] + B[i]) % 10);
+
+  var lastHw = hw[n - 1], hwCnt = {}, recCnt = {};
+  for (i = 0; i < n - 1; i++) {
+    if (hw[i] !== lastHw) continue;
+    hwCnt[hw[i + 1]] = (hwCnt[hw[i + 1]] || 0) + 1;
+    if (i >= n - 31) recCnt[hw[i + 1]] = (recCnt[hw[i + 1]] || 0) + 1;
+  }
+  var sAll = 0, sRec = 0, q;
+  for (q in hwCnt) sAll += hwCnt[q];
+  for (q in recCnt) sRec += recCnt[q];
+  var hwScore = [], tt;
+  for (tt = 0; tt < 10; tt++) {
+    hwScore.push({ tail: tt, v: ((hwCnt[tt] || 0) + 0.5) / (sAll + 5) * 0.6 +
+      ((recCnt[tt] || 0) + 0.5) / (sRec + 5) * 0.4 });
+  }
+  hwScore.sort(function (a, b) { return b.v - a.v; });
+  var hwTop3 = hwScore.slice(0, 3).map(function (o) { return o.tail; });
+
+  var last1 = A[n - 1], last2 = B[n - 1], s2wCnt = {}, w2sCnt = {};
+  for (i = 0; i < n - 1; i++) {
+    if (B[i] === last2) s2wCnt[A[i + 1]] = (s2wCnt[A[i + 1]] || 0) + 1;
+    if (A[i] === last1) w2sCnt[B[i + 1]] = (w2sCnt[B[i + 1]] || 0) + 1;
+  }
+  function topK(obj) {
+    return Object.keys(obj).map(Number).sort(function (a, b) {
+      return (obj[b] - obj[a]) || (a - b);
+    }).slice(0, 3);
+  }
+  var s2w = topK(s2wCnt), w2s = topK(w2sCnt);
+  var dMap = {};
+  dMap[(last1 + last2) % 10] = 1;
+  dMap[Math.abs(last1 - last2)] = 1;
+  dMap[(last1 * 6 + last2 * 4) % 10] = 1;
+  var dans = Object.keys(dMap).map(Number);
+
+  var list = [];
+  for (d1 = 0; d1 < 10; d1++) {
+    for (d2 = 0; d2 < 10; d2++) {
+      var scv = posScores[0][d1] + posScores[3][d2]
+        + (s2w.indexOf(d1) >= 0 ? 4 : 0)
+        + (w2s.indexOf(d2) >= 0 ? 4 : 0)
+        + (hwTop3.indexOf((d1 + d2) % 10) >= 0 ? 6 : 0)
+        + ((dans.indexOf(d1) >= 0 || dans.indexOf(d2) >= 0) ? 3 : 0);
+      list.push({ a: d1, b: d2, score: Math.round(scv * 10) / 10, tail: (d1 + d2) % 10 });
+    }
+  }
+  list.sort(function (x, y) { return (y.score - x.score) || (x.a - y.a) || (x.b - y.b); });
+  return list.slice(0, 5);
+}
+
+/* 排五：公式独立一四位 Top5（classicPicks 原样） */
+function p5PicksAt(sub) {
+  var old = DATA, cb, ts, r;
+  try {
+    DATA = sub;
+    cb = classicBase();
+    ts = tailStat();
+    r = classicPicks(cb, ts);
+  } finally {
+    DATA = old;
+  }
+  return r;
+}
+
+/* 前向推演 k 期：返回每期两套 Top5、交集与命中 */
+function dualCalc(k) {
+  var FULL = DATA.slice(), n = FULL.length;
+  var rows = FULL.map(function (r) { return r.n; });
+  var arrFull = rows.map(function (v) { return v.slice(0, 4); });
+  var out = [], e;
+  for (e = Math.max(400, n - k); e < n; e++) {
+    var p4 = p4Top5(arrFull.slice(0, e));
+    var q4 = p4.map(function (x) { return x.a * 10 + x.b; });
+    var p5 = p5PicksAt(FULL.slice(0, e)).picks;
+    var q5 = p5.map(function (x) { return x.w * 10 + x.s; });
+    var inter = q4.filter(function (c) { return q5.indexOf(c) >= 0; });
+    var act14 = rows[e][0] * 10 + rows[e][3];
+    out.push({ iss: FULL[e].iss, date: FULL[e].date, act: act14,
+      actTxt: rows[e][0] + "" + rows[e][3],
+      q4: q4, q5: q5, inter: inter, p5: p5, p4: p4,
+      hit4: q4.indexOf(act14) >= 0, hit5: q5.indexOf(act14) >= 0,
+      hitI: inter.indexOf(act14) >= 0 });
   }
   return out;
 }
 
-function chips5(arr, act) {
-  return arr.map(function (d) {
-    return '<span class="v2c ' + (d === act ? "ok2" : "no2") + '">' + d + '</span>';
-  }).join("");
+function d2(x) { return (x < 10 ? "0" : "") + x; }
+
+function stF(rows) {
+  var n = rows.length, hit = 0, pnl = 0;
+  rows.forEach(function (r) { if (r.hit5) { hit++; pnl += 90; } else pnl -= 5; });
+  return { n: n, hit: hit, rate: n ? hit / n * 100 : 0, pnl: pnl };
 }
 
-function bt5HTML(rows) {
-  var n = rows.length, h = [0, 0, 0, 0, 0], full5 = 0, ka = [0, 0, 0, 0, 0];
+function stI(rows) {
+  var per = 0, bets = 0, hits = 0, pnl = 0, hit4 = 0, hit5 = 0;
   rows.forEach(function (r) {
-    r.h.forEach(function (v, k) { if (v) h[k]++; });
-    if (r.h.every(function (v) { return v; })) full5++;
-    for (var k2 = 0; k2 < 5; k2++) ka[k2] += r.sets[k2].length;
+    if (r.hit4) hit4++;
+    if (r.hit5) hit5++;
+    if (!r.inter.length) return;
+    per++; bets += r.inter.length;
+    if (r.hitI) { hits++; pnl += 95 - r.inter.length; } else pnl -= r.inter.length;
   });
-  var names = ["第一位", "第二位", "第三位", "第四位", "第五位"];
-  var H = ['<div class="v2kpi">'];
-  for (var k = 0; k < 5; k++) {
-    H.push('<div class="v2k"><i>' + names[k] + '命中</i><b>' + h[k] + ' / ' + n + '（' +
-      (h[k] / n * 100).toFixed(1) + '%）</b><s>平均拆出 ' + (ka[k] / n).toFixed(2) +
-      ' 个 · 随机基准 ' + (ka[k] / n / 10 * 100).toFixed(1) + '%</s></div>');
-  }
-  H.push('<div class="v2k"><i>五位全中</i><b>' + full5 + ' / ' + n +
-    '</b><s>拆解定位复式全中</s></div></div>');
+  return { n: rows.length, per: per, bets: bets, hits: hits,
+    rate: per ? hits / per * 100 : 0,
+    avgBet: per ? bets / per : 0,
+    base: bets && rows.length ? 0 : 0,
+    pnl: pnl, hit4: hit4, hit5: hit5 };
+}
 
+function fHTML(rows) {
+  var s = stF(rows), H = [];
+  H.push('<div class="v2kpi">');
+  H.push('<div class="v2k"><i>公式 Top5 命中</i><b>' + s.hit + ' / ' + s.n + '（' +
+    s.rate.toFixed(1) + '%）</b><s>随机基准 5.0% · 保本线 5.26%</s></div>');
+  H.push('<div class="v2k"><i>净盈亏（固定 5 注/期）</i><b>' +
+    (s.pnl >= 0 ? "+" : "") + s.pnl + ' 元</b><s>中 +90 / 未中 −5，1 注 1 元</s></div>');
+  H.push('</div>');
   rows.slice().reverse().forEach(function (r) {
-    H.push('<div class="v2row">' +
-      '<div><b>' + r.iss + '</b> <span class="dim">' + r.date + '</span> · 实际 <span class="v2m">' +
-      r.act.join(" ") + '</span></div>' +
-      '<div class="dim">推荐单注 ' + (r.bets || []).length + ' 注 <span class="v2m">' +
-      (r.bets || []).map(function (b) { return b.nums.join(""); }).join(" ") + '</span></div>' +
-      '<div>' + [0, 1, 2, 3, 4].map(function (p4) {
-        return names[p4] + ' ' + chips5(r.sets[p4], r.act[p4]);
-      }).join('　') + '</div></div>');
+    H.push('<div class="v2row"><div><b>' + r.iss + '</b> <span class="dim">' + r.date +
+      '</span> · 实 <span class="v2m">' + r.actTxt + '</span> ' +
+      (r.hit5 ? '<span class="v2c ok2">中</span>' : '<span class="v2c no2">未中</span>') + '</div>' +
+      '<div class="dim">公式Top5 <span class="v2m">' +
+      r.q5.map(d2).join(" ") + '</span></div></div>');
   });
   return H.join("");
 }
 
-function runBT5() {
-  var box = document.getElementById("bt5Box");
-  if (!box) return;
-  box.innerHTML = '<p class="hint">正在逐期前向重算 30 期（每期只用当时之前的历史）…</p>';
+function iHTML(rows) {
+  var s = stI(rows), H = [];
+  H.push('<div class="v2kpi">');
+  H.push('<div class="v2k"><i>有交集的期数</i><b>' + s.per + ' / ' + s.n + '</b>' +
+    '<s>两套同时推荐才算，无交集不下注</s></div>');
+  H.push('<div class="v2k"><i>交集命中</i><b>' + s.hits + ' / ' + s.per + '（' +
+    s.rate.toFixed(1) + '%）</b><s>平均交集 ' + s.avgBet.toFixed(2) + ' 注/期</s></div>');
+  H.push('<div class="v2k"><i>交集净盈亏</i><b>' + (s.pnl >= 0 ? "+" : "") + s.pnl +
+    ' 元</b><s>按交集注数下注，中 +95−k / 未中 −k</s></div>');
+  H.push('<div class="v2k"><i>同期单独命中</i><b>排四 ' + s.hit4 + ' · 排五 ' + s.hit5 +
+    '</b><s>各自 Top5 的命中次数（分母 ' + s.n + '）</s></div>');
+  H.push('</div>');
+  rows.slice().reverse().forEach(function (r) {
+    var tag = !r.inter.length ? '<span class="dim">无交集</span>'
+      : (r.hitI ? '<span class="v2c ok2">中</span>' : '<span class="v2c no2">未中</span>');
+    H.push('<div class="v2row"><div><b>' + r.iss + '</b> <span class="dim">' + r.date +
+      '</span> · 实 <span class="v2m">' + r.actTxt + '</span> ' + tag +
+      (r.inter.length ? ' 交集 <span class="v2m">' + r.inter.map(d2).join(" ") + '</span>' : '') +
+      '</div><div class="dim">排四 <span class="v2m">' + r.q4.map(d2).join(" ") +
+      '</span> ｜ 排五 <span class="v2m">' + r.q5.map(d2).join(" ") + '</span></div></div>');
+  });
+  return H.join("");
+}
+
+function runDual(k) {
+  var fb = document.getElementById("fBox"), ib = document.getElementById("iBox");
+  if (!fb || !ib) return;
+  fb.innerHTML = '<p class="hint">正在前向推演 ' + k + ' 期（排四符号动力学 + 排五经典公式）…</p>';
+  ib.innerHTML = '';
+  var btns = document.querySelectorAll(".v2win button");
+  for (var i2 = 0; i2 < btns.length; i2++) {
+    btns[i2].className = "v2btn" + (btns[i2].getAttribute("data-k") === String(k) ? " on" : "");
+  }
   setTimeout(function () {
     try {
-      box.innerHTML = bt5HTML(bt5Rows());
+      var rows = dualCalc(k);
+      fb.innerHTML = fHTML(rows);
+      ib.innerHTML = iHTML(rows);
     } catch (err) {
-      box.innerHTML = '<p style="color:#ff9f9f">重算出错：' + (err && err.message ? err.message : err) + '</p>';
+      fb.innerHTML = '<p style="color:#ff9f9f">推演出错：' + (err && err.message ? err.message : err) + '</p>';
     }
   }, 30);
 }
 
+function bindWin() {
+  var btns = document.querySelectorAll(".v2win button");
+  for (var i3 = 0; i3 < btns.length; i3++) {
+    (function (b) {
+      b.onclick = function () { runDual(+b.getAttribute("data-k")); };
+    })(btns[i3]);
+  }
+}
+
 function render() {
   var R = buildAll();
+  var P5SNAP = '', P4SNAP = '';
+  try {
+    var _p5 = p5PicksAt(DATA).picks, _p4 = p4Top5(DATA.map(function (r) { return r.n.slice(0, 4); }));
+    P5SNAP = _p5.map(function (x) {
+      return '<div class="v2b">万<b>' + x.w + '</b>十<b>' + x.s + '</b>和尾' + x.tail + '·' +
+        (Math.round(x.score * 100) / 100) + '分</div>';
+    }).join("");
+    P4SNAP = _p4.map(function (x) {
+      return '<div class="v2b">万<b>' + x.a + '</b>十<b>' + x.b + '</b>和尾' + x.tail + '·' + x.score + '分</div>';
+    }).join("");
+  } catch (e) { }
+
   var last = DATA[DATA.length - 1];
   var target = String((+last.iss) + 1);
   var H = [];
@@ -840,12 +1005,19 @@ function render() {
   });
   H.push('</div>');
 
-  H.push('<div class="card"><h2>⑥ 近 30 期推荐单注拆解 × 实际开奖对照</h2>' +
-    '<p class="hint">按当期之前的历史重算推荐单注，把每注各位数字拆出来去重（不足 5 个不补齐），再与实际开奖逐位比对；绿色=该位命中数字。</p>' +
-    '<button id="btnBT5" class="v2btn">生成近 30 期对照</button><div id="bt5Box"></div></div>');
+    H.push('<div class="card"><h2>⑥ 公式独立推演 · 一四位 Top5 对照</h2>' +
+      '<p class="hint">只用经典公式（和差定胆 / 黄金分割 / 隔期合尾 / 和尾Top3 / 跨度回归 / 反转 / 对子 / 满九互补），不掺马尔可夫权重；每期前向推演，命中=当期开奖万十落在 Top5 里。</p>' +
+      '<div class="v2set">' + P5SNAP + '</div>' +
+      '<div class="v2win"><button class="v2btn on" data-k="30">近30期</button>' +
+      '<button class="v2btn" data-k="60">近60期</button><button class="v2btn" data-k="90">近90期</button>' +
+      '<button class="v2btn" data-k="180">近180期</button></div><div id="fBox"></div></div>');
+    H.push('<div class="card"><h2>⑦ 双系统交集 · 排四 Top5 ∩ 排五公式 Top5</h2>' +
+      '<p class="hint">同一期两套系统都推荐的一四位组合（“共同候选”），看它们是否命中当期开奖万十；无交集的期数不下注。</p>' +
+      '<div class="v2set">' + P4SNAP + '</div><div id="iBox"></div></div>');
+
   document.getElementById("app").innerHTML = H.join("");
-  var _bt5 = document.getElementById("btnBT5");
-  if (_bt5) _bt5.onclick = runBT5;
+  bindWin();
+  runDual(30);
 }
 
 
