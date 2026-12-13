@@ -76,6 +76,10 @@ td.k{color:#cfe0ff;text-align:left;font-size:13.5px}
  font-size:12.5px;color:#9fb3d1;flex:1 1 44%}
 .v2b b{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:21px;
  letter-spacing:4px;color:#ffd166;font-weight:700;margin-top:2px}
+.v2bc{background:#0f1c33;border:1px solid #2b3f63;border-radius:12px;padding:7px 10px;
+ font-size:12px;color:#9fb3d1;flex:1 1 30%}
+.v2bc b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:19px;color:#ffd166;
+ letter-spacing:3px;margin-left:6px}
 .v2row{border-top:1px solid #22304a;padding:9px 0;font-size:13px;line-height:1.9}
 .v2row:first-child{border-top:0}
 .v2m{font-family:ui-monospace,Menlo,Consolas,monospace;color:#cfe0ff;letter-spacing:1px}
@@ -903,11 +907,11 @@ function render() {
   try {
     var _p5 = p5PicksAt(DATA).picks, _p4 = p4Top5(DATA.map(function (r) { return r.n.slice(0, 4); }));
     P5SNAP = _p5.map(function (x) {
-      return '<div class="v2b">万<b>' + x.w + '</b>十<b>' + x.s + '</b>和尾' + x.tail + '·' +
-        (Math.round(x.score * 100) / 100) + '分</div>';
-    }).join("");
-    P4SNAP = _p4.map(function (x) {
-      return '<div class="v2b">万<b>' + x.a + '</b>十<b>' + x.b + '</b>和尾' + x.tail + '·' + x.score + '分</div>';
+      return x.w + "" + x.s;
+    }).join(" ");
+    P4SNAP = _p4.map(function (x, i4) {
+      return '<div class="v2bc">#' + (i4 + 1) + ' 万' + x.a + ' 十' + x.b + '<b>' + x.a + x.b +
+        '</b>和尾' + x.tail + '·' + x.score + '分</div>';
     }).join("");
   } catch (e) { }
 
@@ -1007,7 +1011,7 @@ function render() {
 
     H.push('<div class="card"><h2>⑥ 公式独立推演 · 一四位 Top5 对照</h2>' +
       '<p class="hint">只用经典公式（和差定胆 / 黄金分割 / 隔期合尾 / 和尾Top3 / 跨度回归 / 反转 / 对子 / 满九互补），不掺马尔可夫权重；每期前向推演，命中=当期开奖万十落在 Top5 里。</p>' +
-      '<div class="v2set">' + P5SNAP + '</div>' +
+      '<p class="v2m" style="margin:6px 0 0">当期公式 Top5：' + P5SNAP + '</p>' +
       '<div class="v2win"><button class="v2btn on" data-k="30">近30期</button>' +
       '<button class="v2btn" data-k="60">近60期</button><button class="v2btn" data-k="90">近90期</button>' +
       '<button class="v2btn" data-k="180">近180期</button></div><div id="fBox"></div></div>');
