@@ -915,9 +915,9 @@ function fHTML(rows) {
 
 function runDual(k) {
   var fb = document.getElementById("fBox"), ib = document.getElementById("iBox");
-  if (!fb || !ib) return;
-  fb.innerHTML = '<p class="hint">正在前向推演 ' + k + ' 期（排四符号动力学 + 排五经典公式）…</p>';
-  ib.innerHTML = '';
+  if (!fb) return;
+  fb.innerHTML = '<p class="hint">正在前向推演 ' + k + ' 期（排五经典公式）…</p>';
+  if (ib) ib.innerHTML = '';
   var btns = document.querySelectorAll(".v2win button");
   for (var i2 = 0; i2 < btns.length; i2++) {
     btns[i2].className = "v2btn" + (btns[i2].getAttribute("data-k") === String(k) ? " on" : "");
@@ -926,7 +926,7 @@ function runDual(k) {
     try {
       var rows = dualCalc(k);
       fb.innerHTML = fHTML(rows);
-      ib.innerHTML = iHTML(rows);
+      if (ib) ib.innerHTML = iHTML(rows);
     } catch (err) {
       fb.innerHTML = '<p style="color:#ff9f9f">推演出错：' + (err && err.message ? err.message : err) + '</p>';
     }
@@ -1070,14 +1070,7 @@ function render() {
       '<div class="v2win"><button class="v2btn on" data-k="30">近30期</button>' +
       '<button class="v2btn" data-k="60">近60期</button><button class="v2btn" data-k="90">近90期</button>' +
       '<button class="v2btn" data-k="180">近180期</button></div><div id="fBox"></div></div>');
-    H.push('<div class="card"><h2>⑦ 一位/四位拆解交集 · 排四 Top5 ∩ 排五公式 Top5</h2>' +
-      '<p class="hint">两套 Top5 各自拆成一位（万位）与四位（十位）的数字集合，有几个算几个、绝不补齐；再按位置比对——同一位都出现的数字才算交集。当期开奖的万位落在万交集、十位落在十交集，即该位置命中。</p>' +
-      '<p class="v2m" style="margin:6px 0 0">当期 排四 Top5：' + P4SET + '</p>' +
-      '<p class="v2m" style="margin:2px 0 0">当期 排五 Top5：' + P5SET + '</p>' +
-      '<p class="v2m" style="margin:2px 0 0">当期 交集：' + ISET + '</p>' +
-      '<div class="v2set">' + P4SNAP + '</div><div id="iBox"></div></div>');
-
-  document.getElementById("app").innerHTML = H.join("");
+    document.getElementById("app").innerHTML = H.join("");
   bindWin();
   runDual(30);
 }
