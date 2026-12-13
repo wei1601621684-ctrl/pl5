@@ -784,7 +784,15 @@ function p5PicksAt(sub) {
   return r;
 }
 
-/* 前向推演 k 期：返回每期两套 Top5、交集与命中 */
+/* 去重 + 升序（自然拆解：有几个算几个，绝不补齐） */
+function uniqAsc(a) {
+  var o = {}, r = [];
+  a.forEach(function (x) { if (!o[x]) { o[x] = 1; r.push(x); } });
+  return r.sort(function (p, q) { return p - q; });
+}
+
+/* 前向推演 k 期：两套 Top5 各自拆成「一位(万)数字集合」与「四位(十)数字集合」，
+   再按位置分别求交集，最后看当期开奖的万位/十位是否落在交集里。 */
 function dualCalc(k) {
   var FULL = DATA.slice(), n = FULL.length;
   var rows = FULL.map(function (r) { return r.n; });
@@ -793,15 +801,23 @@ function dualCalc(k) {
   for (e = Math.max(400, n - k); e < n; e++) {
     var p4 = p4Top5(arrFull.slice(0, e));
     var q4 = p4.map(function (x) { return x.a * 10 + x.b; });
+    var W4 = uniqAsc(p4.map(function (x) { return x.a; }));
+    var S4 = uniqAsc(p4.map(function (x) { return x.b; }));
     var p5 = p5PicksAt(FULL.slice(0, e)).picks;
     var q5 = p5.map(function (x) { return x.w * 10 + x.s; });
-    var inter = q4.filter(function (c) { return q5.indexOf(c) >= 0; });
-    var act14 = rows[e][0] * 10 + rows[e][3];
+    var W5 = uniqAsc(p5.map(function (x) { return x.w; }));
+    var S5 = uniqAsc(p5.map(function (x) { return x.s; }));
+    var IW = W4.filter(function (d) { return W5.indexOf(d) >= 0; });
+    var IS = S4.filter(function (d) { return S5.indexOf(d) >= 0; });
+    var aw = rows[e][0], as = rows[e][3];
+    var act14 = aw * 10 + as;
     out.push({ iss: FULL[e].iss, date: FULL[e].date, act: act14,
-      actTxt: rows[e][0] + "" + rows[e][3],
-      q4: q4, q5: q5, inter: inter, p5: p5, p4: p4,
+      aw: aw, as: as, actTxt: aw + "" + as,
+      q4: q4, q5: q5, p4: p4, p5: p5,
+      W4: W4, S4: S4, W5: W5, S5: S5, IW: IW, IS: IS,
+      betK: IW.length * IS.length,
       hit4: q4.indexOf(act14) >= 0, hit5: q5.indexOf(act14) >= 0,
-      hitI: inter.indexOf(act14) >= 0 });
+      hitW: IW.indexOf(aw) >= 0, hitS: IS.indexOf(as) >= 0 });
   }
   return out;
 }
@@ -815,19 +831,68 @@ function stF(rows) {
 }
 
 function stI(rows) {
-  var per = 0, bets = 0, hits = 0, pnl = 0, hit4 = 0, hit5 = 0;
+  var n = rows.length, perW = 0, perS = 0, perB = 0, cw = 0, cs = 0, both = 0;
+  var kw = 0, ks = 0, kb = 0, pnl = 0, hit4 = 0, hit5 = 0;
   rows.forEach(function (r) {
     if (r.hit4) hit4++;
     if (r.hit5) hit5++;
-    if (!r.inter.length) return;
-    per++; bets += r.inter.length;
-    if (r.hitI) { hits++; pnl += 95 - r.inter.length; } else pnl -= r.inter.length;
+    if (r.IW.length) { perW++; kw += r.IW.length; if (r.hitW) cw++; }
+    if (r.IS.length) { perS++; ks += r.IS.length; if (r.hitS) cs++; }
+    if (r.IW.length && r.IS.length) {
+      perB++; kb += r.betK;
+      if (r.hitW && r.hitS) { both++; pnl += 95 - r.betK; } else pnl -= r.betK;
+    }
   });
-  return { n: rows.length, per: per, bets: bets, hits: hits,
-    rate: per ? hits / per * 100 : 0,
-    avgBet: per ? bets / per : 0,
-    base: bets && rows.length ? 0 : 0,
-    pnl: pnl, hit4: hit4, hit5: hit5 };
+  return { n: n, perW: perW, perS: perS, perB: perB, cw: cw, cs: cs, both: both,
+    hit4: hit4, hit5: hit5, pnl: pnl,
+    avgW: perW ? kw / perW : 0, avgS: perS ? ks / perS : 0,
+    rateW: perW ? cw / perW * 100 : 0,
+    rateS: perS ? cs / perS * 100 : 0,
+    rateBoth: perB ? both / perB * 100 : 0,
+    baseW: perW ? kw / perW / 10 * 100 : 0,
+    baseS: perS ? ks / perS / 10 * 100 : 0,
+    avgBet: perB ? kb / perB : 0,
+    baseBoth: perB ? kb / perB : 0 };
+}
+
+function setTxt(a) { return a.length ? "{" + a.join(",") + "}" : "∅"; }
+
+function iHTML(rows) {
+  var s = stI(rows), H = [];
+  H.push('<div class="v2kpi">');
+  H.push('<div class="v2k"><i>一位（万）有交集</i><b>' + s.perW + ' / ' + s.n + '</b>' +
+    '<s>命中 ' + s.cw + ' 次，万位命中率 ' + s.rateW.toFixed(1) + '%（理论 ' +
+    s.baseW.toFixed(1) + '%，平均 ' + s.avgW.toFixed(2) + ' 个共同数字）</s></div>');
+  H.push('<div class="v2k"><i>四位（十）有交集</i><b>' + s.perS + ' / ' + s.n + '</b>' +
+    '<s>命中 ' + s.cs + ' 次，十位命中率 ' + s.rateS.toFixed(1) + '%（理论 ' +
+    s.baseS.toFixed(1) + '%，平均 ' + s.avgS.toFixed(2) + ' 个共同数字）</s></div>');
+  H.push('<div class="v2k"><i>一位四位同时有交集</i><b>' + s.perB + ' / ' + s.n + '</b>' +
+    '<s>两注位都要有共同数字才成单，平均 ' + s.avgBet.toFixed(2) + ' 注/期</s></div>');
+  H.push('<div class="v2k"><i>两位同时命中</i><b>' + s.both + ' / ' + s.perB + '（' +
+    s.rateBoth.toFixed(1) + '%）</b><s>随机 ' + s.baseBoth.toFixed(1) + '%</s></div>');
+  H.push('<div class="v2k"><i>交集净盈亏</i><b>' + (s.pnl >= 0 ? "+" : "") + s.pnl +
+    ' 元</b><s>按交集乘积注数下注，中 +95−k / 未中 −k</s></div>');
+  H.push('<div class="v2k"><i>同期单独命中</i><b>排四 ' + s.hit4 + ' · 排五 ' + s.hit5 +
+    '</b><s>各自 Top5 单注命中次数（分母 ' + s.n + '）</s></div>');
+  H.push('</div>');
+  rows.slice().reverse().forEach(function (r) {
+    var hasBet = r.IW.length && r.IS.length;
+    var tagW = r.IW.length ? (r.hitW ? '<span class="v2c ok2">一✅</span>' : '<span class="v2c no2">一❌</span>') : '';
+    var tagS = r.IS.length ? (r.hitS ? '<span class="v2c ok2">四✅</span>' : '<span class="v2c no2">四❌</span>') : '';
+    var codes = [];
+    r.IW.forEach(function (a) { r.IS.forEach(function (b) { codes.push(d2(a * 10 + b)); }); });
+    H.push('<div class="v2row"><div><b>' + r.iss + '</b> <span class="dim">' + r.date +
+      '</span> · 实 万<span class="v2m">' + r.aw + '</span> 十<span class="v2m">' + r.as + '</span> ' +
+      (hasBet ? tagW + tagS : ((tagW || tagS) ? tagW + tagS + '<span class="dim">半个交集</span>' : '<span class="dim">无交集</span>')) +
+      '</div>' +
+      '<div class="dim">排四 万<span class="v2m">' + setTxt(r.W4) + '</span>(' + r.W4.length + ') 十<span class="v2m">' +
+      setTxt(r.S4) + '</span>(' + r.S4.length + ') ｜ 排五 万<span class="v2m">' + setTxt(r.W5) + '</span>(' +
+      r.W5.length + ') 十<span class="v2m">' + setTxt(r.S5) + '</span>(' + r.S5.length + ') ｜ 交集 万<span class="v2m">' +
+      setTxt(r.IW) + '</span> 十<span class="v2m">' + setTxt(r.IS) + '</span>' +
+      (hasBet ? ' → <span class="v2m">' + codes.join(" ") + '</span>（' + r.betK + ' 注）' : '') +
+      '</div></div>');
+  });
+  return H.join("");
 }
 
 function fHTML(rows) {
@@ -844,30 +909,6 @@ function fHTML(rows) {
       (r.hit5 ? '<span class="v2c ok2">中</span>' : '<span class="v2c no2">未中</span>') + '</div>' +
       '<div class="dim">公式Top5 <span class="v2m">' +
       r.q5.map(d2).join(" ") + '</span></div></div>');
-  });
-  return H.join("");
-}
-
-function iHTML(rows) {
-  var s = stI(rows), H = [];
-  H.push('<div class="v2kpi">');
-  H.push('<div class="v2k"><i>有交集的期数</i><b>' + s.per + ' / ' + s.n + '</b>' +
-    '<s>两套同时推荐才算，无交集不下注</s></div>');
-  H.push('<div class="v2k"><i>交集命中</i><b>' + s.hits + ' / ' + s.per + '（' +
-    s.rate.toFixed(1) + '%）</b><s>平均交集 ' + s.avgBet.toFixed(2) + ' 注/期</s></div>');
-  H.push('<div class="v2k"><i>交集净盈亏</i><b>' + (s.pnl >= 0 ? "+" : "") + s.pnl +
-    ' 元</b><s>按交集注数下注，中 +95−k / 未中 −k</s></div>');
-  H.push('<div class="v2k"><i>同期单独命中</i><b>排四 ' + s.hit4 + ' · 排五 ' + s.hit5 +
-    '</b><s>各自 Top5 的命中次数（分母 ' + s.n + '）</s></div>');
-  H.push('</div>');
-  rows.slice().reverse().forEach(function (r) {
-    var tag = !r.inter.length ? '<span class="dim">无交集</span>'
-      : (r.hitI ? '<span class="v2c ok2">中</span>' : '<span class="v2c no2">未中</span>');
-    H.push('<div class="v2row"><div><b>' + r.iss + '</b> <span class="dim">' + r.date +
-      '</span> · 实 <span class="v2m">' + r.actTxt + '</span> ' + tag +
-      (r.inter.length ? ' 交集 <span class="v2m">' + r.inter.map(d2).join(" ") + '</span>' : '') +
-      '</div><div class="dim">排四 <span class="v2m">' + r.q4.map(d2).join(" ") +
-      '</span> ｜ 排五 <span class="v2m">' + r.q5.map(d2).join(" ") + '</span></div></div>');
   });
   return H.join("");
 }
@@ -903,16 +944,30 @@ function bindWin() {
 
 function render() {
   var R = buildAll();
-  var P5SNAP = '', P4SNAP = '';
+  var P5SNAP = '', P4SNAP = '', P5SET = '', P4SET = '', ISET = '';
   try {
     var _p5 = p5PicksAt(DATA).picks, _p4 = p4Top5(DATA.map(function (r) { return r.n.slice(0, 4); }));
-    P5SNAP = _p5.map(function (x) {
-      return x.w + "" + x.s;
-    }).join(" ");
+    P5SNAP = _p5.map(function (x) { return x.w + "" + x.s; }).join(" ");
     P4SNAP = _p4.map(function (x, i4) {
       return '<div class="v2bc">#' + (i4 + 1) + ' 万' + x.a + ' 十' + x.b + '<b>' + x.a + x.b +
         '</b>和尾' + x.tail + '·' + x.score + '分</div>';
     }).join("");
+    var W4 = uniqAsc(_p4.map(function (x) { return x.a; }));
+    var S4 = uniqAsc(_p4.map(function (x) { return x.b; }));
+    var W5 = uniqAsc(_p5.map(function (x) { return x.w; }));
+    var S5 = uniqAsc(_p5.map(function (x) { return x.s; }));
+    var IW = W4.filter(function (d) { return W5.indexOf(d) >= 0; });
+    var IS = S4.filter(function (d) { return S5.indexOf(d) >= 0; });
+    P4SET = '万<span class="v2m">' + setTxt(W4) + '</span>(' + W4.length + ') 十<span class="v2m">' +
+      setTxt(S4) + '</span>(' + S4.length + ')';
+    P5SET = '万<span class="v2m">' + setTxt(W5) + '</span>(' + W5.length + ') 十<span class="v2m">' +
+      setTxt(S5) + '</span>(' + S5.length + ')';
+    var _codes = [];
+    IW.forEach(function (a) { IS.forEach(function (b) { _codes.push(d2(a * 10 + b)); }); });
+    ISET = '万<span class="v2m">' + setTxt(IW) + '</span> 十<span class="v2m">' + setTxt(IS) + '</span>' +
+      (IW.length && IS.length
+        ? ' → 候选 <span class="v2m">' + _codes.join(" ") + '</span>（' + (IW.length * IS.length) + ' 注）'
+        : ' → <span class="dim">当期无交集，不下注</span>');
   } catch (e) { }
 
   var last = DATA[DATA.length - 1];
@@ -1015,8 +1070,11 @@ function render() {
       '<div class="v2win"><button class="v2btn on" data-k="30">近30期</button>' +
       '<button class="v2btn" data-k="60">近60期</button><button class="v2btn" data-k="90">近90期</button>' +
       '<button class="v2btn" data-k="180">近180期</button></div><div id="fBox"></div></div>');
-    H.push('<div class="card"><h2>⑦ 双系统交集 · 排四 Top5 ∩ 排五公式 Top5</h2>' +
-      '<p class="hint">同一期两套系统都推荐的一四位组合（“共同候选”），看它们是否命中当期开奖万十；无交集的期数不下注。</p>' +
+    H.push('<div class="card"><h2>⑦ 一位/四位拆解交集 · 排四 Top5 ∩ 排五公式 Top5</h2>' +
+      '<p class="hint">两套 Top5 各自拆成一位（万位）与四位（十位）的数字集合，有几个算几个、绝不补齐；再按位置比对——同一位都出现的数字才算交集。当期开奖的万位落在万交集、十位落在十交集，即该位置命中。</p>' +
+      '<p class="v2m" style="margin:6px 0 0">当期 排四 Top5：' + P4SET + '</p>' +
+      '<p class="v2m" style="margin:2px 0 0">当期 排五 Top5：' + P5SET + '</p>' +
+      '<p class="v2m" style="margin:2px 0 0">当期 交集：' + ISET + '</p>' +
       '<div class="v2set">' + P4SNAP + '</div><div id="iBox"></div></div>');
 
   document.getElementById("app").innerHTML = H.join("");
