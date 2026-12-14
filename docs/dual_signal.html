@@ -114,16 +114,14 @@ button.v2btn{flex:0 0 auto;width:auto;background:#243b6b;color:#cfe0ff;border:1p
     <span id="kvIss">期号 —</span>
     <span id="kvDate">开奖 —</span>
     <span id="kvCnt">样本 —</span>
-    <span id="kvBuild">打包 2026-12-12 02:13</span>
   </div>
 </div>
 
 <div class="bar">
   <button id="btnUpd" class="wide">🔄 立即联网更新并重算</button>
-  <button id="btnQuick" class="ghost">📥 一键补录（读剪贴板）</button>
-  <button id="btnPaste" class="ghost">✏️ 手动输入</button>
+  <button id="btnPaste" class="ghost">✏️ 手动补录（粘贴/输入）</button>
 </div>
-<p class="quicklink">手机上想现查号码：<a href="https://kaijiang.500.com/plw.shtml" target="_blank" rel="noreferrer">打开开奖页</a>，长按复制 5 位号码，回来点“一键补录”即可。</p>
+<p class="quicklink">数据不对时：<a href="https://kaijiang.500.com/plw.shtml" target="_blank" rel="noreferrer">打开开奖页</a> 复制 5 位号码，回来点“手动补录”贴上即可（期号自动顺延）。</p>
 
 <div id="pasteBox" class="hide">
   <p>最简单：只输 <b>5 个数字</b>（如 <span class="mono">31158</span>），期号自动按“最新+1”归档；也可粘贴 <span class="mono">26330 2026-12-10 1 8 2 6 9</span> 这类完整行。</p>
@@ -367,26 +365,6 @@ function applyRecords(recs) {
     "</b> 期 " + last.n.join(" ") + "，共 <b>" + DATA.length + "</b> 期，已重新计算。");
   updateHead();
   render();
-}
-
-function quickFill() {
-  var box = document.getElementById("pasteBox");
-  function fallback(msg) {
-    box.classList.remove("hide");
-    try { document.getElementById("pasteTa").focus(); } catch (e) { }
-    setStatus(msg);
-  }
-  if (!(navigator.clipboard && navigator.clipboard.readText)) {
-    fallback("当前浏览器不允许直接读剪贴板，请在下面输入 5 个数字（期号自动顺延）。");
-    return;
-  }
-  navigator.clipboard.readText().then(function (t) {
-    var recs = parsePaste(t);
-    if (recs.length) applyRecords(recs);
-    else fallback("剪贴板里没找到 5 位号码，直接输 5 个数字即可（期号自动按最新+1）。");
-  }).catch(function () {
-    fallback("未获得剪贴板权限，请手动输入 5 个数字，或长按输入框粘贴。");
-  });
 }
 
 function pasteOK() {
@@ -1139,9 +1117,9 @@ function rstatHTML() {
   H.push('</table>');
 
   /* 最近 30 次触发 */
-  H.push('<p style="margin:12px 0 4px;font-size:13px"><b>最近 30 次触发</b>——押的两个数字 vs 实际十位</p>');
+  H.push('<p style="margin:12px 0 4px;font-size:13px"><b>最近 15 次触发</b>——押的两个数字 vs 实际十位（完整逐期见 ⑤）</p>');
   H.push('<table class="sigT"><tr><th>期号</th><th>日期</th><th>押的十位</th><th>实际十位</th><th>结果</th></tr>');
-  (R.last30 || []).forEach(function (p) {
+  (R.last30 || []).slice(0, 15).forEach(function (p) {
     H.push('<tr><td class="mono">' + p.iss + '</td><td class="dim">' + p.date + '</td>' +
       '<td class="mono">' + p.I.join(' ') + '</td><td class="mono">' + p.as + '</td>' +
       '<td class="' + (p.hit ? 'tagOk' : 'dim') + '">' + (p.hit ? '中' : '未中') + '</td></tr>');
@@ -1273,6 +1251,46 @@ function bindSig() {
   }
 }
 
+/* ---- 全页总结（置顶） ---- */
+function sumHTML() {
+  var Q = (typeof QSTAT !== 'undefined') ? QSTAT : null;
+  var R = (typeof RSTAT !== 'undefined') ? RSTAT : null;
+  if (!Q || !R) return '';
+  function f1(x) { return (Math.round(x * 10) / 10).toFixed(1); }
+  function f2(x) { return (Math.round(x * 100) / 100).toFixed(2); }
+  function sg(x) { return (x >= 0 ? '+' : '') + f2(x); }
+  var all = Q.tier[Q.tier.length - 2], non = Q.tier[Q.tier.length - 1];
+  var p4 = Q.perm[0], p5 = Q.perm[1];
+  var A = R.all;
+  var H = [];
+  H.push('<div class="card hi" id="sum"><h2>📊 全页总结 · 先看这里</h2>' +
+    '<p class="hint">全页只回答一件事：两套系统在同一位置“撞号”，到底能不能提高命中。' +
+    '命中口径固定为「两套各自 5 组 Top5 原组合中不中」，不把交集数字拼成新注；' +
+    '③ 试验卡是唯一例外（它押的是十位 2 个数字），单独统计、不混算。</p>');
+
+  /* 结论一 */
+  H.push('<div class="warn"><b>结论一 · 撞号本身不是信号</b><br>' +
+    '排四 Top5：交集期 ' + f2(all.r4) + '% vs 无交集 ' + f2(non.r4) + '%（差 ' + sg(p4.obs) + 'pp，置换 p=' + f2(p4.p) + '）<br>' +
+    '排五 Top5：交集期 ' + f2(all.r5) + '% vs 无交集 ' + f2(non.r5) + '%（差 ' + sg(p5.obs) + 'pp，置换 p=' + f2(p5.p) + '）<br>' +
+    '<span class="dim">两个差都在噪声范围内；按交集注数分 1 注 / 2–3 注 / 4–6 注 / 7 注以上，lift 也在 1.0 上下。</span></div>');
+
+  /* 结论二 */
+  H.push('<div class="good"><b>结论二 · 只有“十位撞 2 个且一奇一偶”站得住</b><br>' +
+    R.all.n + ' 次触发命中 ' + A.h + ' 次 = <b>' + f2(A.rate) + '%</b>，押 2 注保本线 ' + f2(R.breakEven) +
+    '%，净回报 <b>+' + f2(A.roi) + '%</b>；近三年 ' + R.recent3.h + '/' + R.recent3.n + ' = ' + f2(R.recent3.rate) + '%。<br>' +
+    '<span class="dim">同层对照“撞 2 个但同奇偶”只有 ' + f2(R.sameParity.rate) + '%；这条规则是从 30 多条候选里挑出来的，' +
+    '校正后只是擦线过关 —— 小注跟踪，别重仓。</span></div>');
+
+  /* 目录 */
+  H.push('<p class="hint" style="margin:10px 0 0"><b>这页怎么看</b><br>' +
+    '① 当期两套 Top5 与拆解 → 现在这一期撞了没有<br>' +
+    '② 信号组 vs 无信号组 → 近 30/60/90/180 期滚动对比<br>' +
+    '③ 强化试验卡 → 十位双胆那条独立规则的账<br>' +
+    '④ 交集质量 × 分年 × 置换 → 全量 7408 期的严格检验<br>' +
+    '⑤ 逐期明细 → 每期撞号与命中一笔一笔对</p></div>');
+  return H.join('');
+}
+
 function render() {
   var last = DATA[DATA.length - 1];
   var target = String((+last.iss) + 1);
@@ -1280,6 +1298,7 @@ function render() {
   H.push('<div class="card hi"><h2>🔗 双系统交集信号验证</h2>' +
     '<p class="hint">目标期 ' + target + '｜依据 ' + DATA.length + ' 期全量历史（' + SRC_NOTE + '）｜' +
     '排四 Top5 与排五公式 Top5 各自拆数字，看“同位置撞号”这个信号到底有没有预测价值。</p></div>');
+  H.push(sumHTML());
   H.push(curCardHTML());
   H.push('<div class="card"><h2>② 信号成立时，两套原组合准不准</h2>' +
     '<p class="hint">按“双位都有共同数字”把历史期数分成两组，比较两套 Top5 原组合的命中率与盈亏。</p>' +
@@ -1345,7 +1364,6 @@ function boot() {
   autoSync();
 }
 document.getElementById("btnUpd").onclick = netUpdate;
-document.getElementById("btnQuick").onclick = quickFill;
 document.getElementById("btnPaste").onclick = function () {
   document.getElementById("pasteBox").classList.toggle("hide");
 };
