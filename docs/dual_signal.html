@@ -1286,7 +1286,7 @@ function render() {
     '<div class="sigWin v2win"><button class="v2btn on" data-k="30">近30期</button>' +
     '<button class="v2btn" data-k="60">近60期</button><button class="v2btn" data-k="90">近90期</button>' +
     '<button class="v2btn" data-k="180">近180期</button></div><div id="sigTb"></div></div>');
-  H.push('<div class="card"><h2>③ 强化试验卡：十位交集=2 且一奇一偶</h2>' + rstatHTML() + '</div>');
+  H.push('<div class="card" id="r1"><h2>③ 强化试验卡：十位交集=2 且一奇一偶</h2>' + rstatHTML() + '</div>');
   H.push('<div class="card"><h2>④ 交集质量 × 分年稳定性 × 置换检验</h2>' +
     '<p class="hint">把“有交集”拆开看：交集有多窄（k1×k4 注）、撞在两套系统的第几名；再拉到全量 7408 期逐年推演，最后用置换检验判断差值是不是噪声。</p>' +
     '<div id="qTb">' + qHTML() + '</div></div>');
