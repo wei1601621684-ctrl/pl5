@@ -975,10 +975,42 @@ function sigCalc(k) {
     out.push({ iss: FULL[e].iss, date: FULL[e].date, aw: aw, as: as,
       actTxt: aw + "" + as, q4: q4, q5: q5,
       W4: W4, S4: S4, W5: W5, S5: S5, IW: IW, IS: IS,
+      trig: cTrigAt(rows, e),
       dual: IW.length > 0 && IS.length > 0,
       hit4: q4.indexOf(act) >= 0, hit5: q5.indexOf(act) >= 0 });
   }
   return out;
+}
+
+/* 排五经典形态触发判定（只用 e 期之前的数据，无未来函数）
+   ① 对子/叠码（最近3期任一） ② 极值跨度（上期跨度 0/1/8/9）
+   ③ 满九互补（最近3期任一，和值=9） ④ 单边形态连走3期（全奇/全偶/全大/全小）
+   只要有一个形态触发即算触发（OR，不要求四个同时成立）。 */
+function cTrigAt(rows, e) {
+  var w = [], s = [], k, ids = [];
+  for (k = 1; k <= 3; k++) {
+    var r = rows[e - k];
+    if (!r) break;
+    w.push(r[0]); s.push(r[3]);
+  }
+  if (!w.length) return { hit: false, ids: [] };
+  var dup = false, cmp = false;
+  for (k = 0; k < w.length; k++) {
+    if (w[k] === s[k]) dup = true;
+    if ((w[k] + s[k]) === 9) cmp = true;
+  }
+  if (dup) ids.push("①");
+  var sp = Math.abs(w[0] - s[0]);
+  if (sp <= 1 || sp >= 8) ids.push("②");
+  if (cmp) ids.push("③");
+  if (w.length >= 3) {
+    var o1 = w[0] % 2 === 1 && s[0] % 2 === 1, o2 = w[1] % 2 === 1 && s[1] % 2 === 1, o3 = w[2] % 2 === 1 && s[2] % 2 === 1;
+    var e1 = w[0] % 2 === 0 && s[0] % 2 === 0, e2 = w[1] % 2 === 0 && s[1] % 2 === 0, e3 = w[2] % 2 === 0 && s[2] % 2 === 0;
+    var b1 = w[0] >= 5 && s[0] >= 5, b2 = w[1] >= 5 && s[1] >= 5, b3 = w[2] >= 5 && s[2] >= 5;
+    var s1 = w[0] < 5 && s[0] < 5, s2 = w[1] < 5 && s[1] < 5, s3 = w[2] < 5 && s[2] < 5;
+    if ((o1 && o2 && o3) || (e1 && e2 && e3) || (b1 && b2 && b3) || (s1 && s2 && s3)) ids.push("④");
+  }
+  return { hit: ids.length > 0, ids: ids };
 }
 
 function packG(g) {
@@ -997,6 +1029,74 @@ function sigStat(rows) {
   var A = [], B = [];
   rows.forEach(function (r) { (r.dual ? A : B).push(r); });
   return { A: packG(A), B: packG(B), T: packG(rows) };
+}
+
+/* ---- 经典形态 × 双位交集：四象限交叉验证 ---- */
+function xsStat(rows) {
+  var G = { A: [], B: [], C: [], D: [] };
+  rows.forEach(function (r) {
+    var th = r.trig && r.trig.hit;
+    if (r.dual && th) G.A.push(r);
+    else if (r.dual) G.B.push(r);
+    else if (th) G.C.push(r);
+    else G.D.push(r);
+  });
+  return G;
+}
+
+/* 当期（下一期）的双信号状态 */
+function curSigTxt() {
+  var rowsAll = DATA.map(function (r) { return r.n; });
+  var p4 = p4Top5(DATA.map(function (r) { return r.n.slice(0, 4); }));
+  var p5 = p5PicksAt(DATA).picks;
+  var W4 = uniqAsc(p4.map(function (x) { return x.a; })), S4 = uniqAsc(p4.map(function (x) { return x.b; }));
+  var W5 = uniqAsc(p5.map(function (x) { return x.w; })), S5 = uniqAsc(p5.map(function (x) { return x.s; }));
+  var IW = W4.filter(function (d) { return W5.indexOf(d) >= 0; });
+  var IS = S4.filter(function (d) { return S5.indexOf(d) >= 0; });
+  return { IW: IW, IS: IS, dual: IW.length > 0 && IS.length > 0, tg: cTrigAt(rowsAll, rowsAll.length) };
+}
+
+function xsHTML(rows) {
+  var G = xsStat(rows), H = [], cur = null;
+  try { cur = curSigTxt(); } catch (e) { cur = null; }
+  if (cur) {
+    H.push('<p class="hint" style="margin:2px 0 8px">当期信号：' +
+      (cur.dual ? '<b class="tagOk">双位交集成立</b>' : '<b class="dim">无交集</b>') +
+      '（万' + setTxt(cur.IW) + ' 十' + setTxt(cur.IS) + '） × ' +
+      (cur.tg.hit ? '<b class="tagOk">形态 ' + cur.tg.ids.join("") + ' 触发</b>' : '<b class="dim">形态未触发</b>') +
+      (cur.dual && cur.tg.hit ? ' → <b class="tagOk">双信号共振</b>' : ' → <span class="dim">未共振</span>') + '</p>');
+  }
+  function row(name, g, tip) {
+    return '<tr><td>' + name + '<div class="dim" style="font-size:11.5px">' + tip + '</div></td>' +
+      '<td class="n">' + g.n + '</td>' +
+      '<td class="n">' + g.h4 + ' / ' + g.n + '<br><b>' + p1(g.r4) + '</b></td>' +
+      '<td class="n">' + g.h5 + ' / ' + g.n + '<br><b>' + p1(g.r5) + '</b></td>' +
+      '<td class="n">' + g.any + ' / ' + g.n + '<br><b>' + p1(g.ra) + '</b></td>' +
+      '<td class="n">' + sn(g.p4) + '</td><td class="n">' + sn(g.p5) + '</td></tr>';
+  }
+  var A = packG(G.A), B = packG(G.B), C = packG(G.C), D = packG(G.D), T = packG(rows);
+  H.push('<table class="sigT"><tr><th>分组</th><th>期数</th><th>排四 Top5 命中</th><th>排五 Top5 命中</th>' +
+    '<th>两套任一命中</th><th>排四净盈亏</th><th>排五净盈亏</th></tr>');
+  H.push(row("A 双共振：交集 + 形态", A, "两个条件同时成立，这才是你要看的“双信号”"));
+  H.push(row("B 只有交集（形态未触发）", B, "对照 1：去掉形态后的交集表现"));
+  H.push(row("C 只有形态（无交集）", C, "对照 2：只有形态、没有撞号"));
+  H.push(row("D 两者都没有", D, "基准线"));
+  H.push(row("全部期数", T, "不筛选"));
+  H.push('</table>');
+  var dAB4 = A.n && B.n ? A.r4 - B.r4 : 0, dAB5 = A.n && B.n ? A.r5 - B.r5 : 0;
+  var dAC4 = A.n && C.n ? A.r4 - C.r4 : 0, dAC5 = A.n && C.n ? A.r5 - C.r5 : 0;
+  var dAD4 = A.n && D.n ? A.r4 - D.r4 : 0, dAD5 = A.n && D.n ? A.r5 - D.r5 : 0;
+  function cls(x) { return x >= 0 ? "tagOk" : "tagNo"; }
+  function sgn(x) { return (x >= 0 ? "+" : "") + x.toFixed(1); }
+  H.push('<p style="margin:8px 0 0;font-size:13px">形态带来的增量：双共振 − 仅交集 → 排四 <b class="' + cls(dAB4) + '">' + sgn(dAB4) +
+    'pp</b>　排五 <b class="' + cls(dAB5) + '">' + sgn(dAB5) + 'pp</b></p>');
+  H.push('<p style="margin:4px 0 0;font-size:13px">交集带来的增量：双共振 − 仅形态 → 排四 <b class="' + cls(dAC4) + '">' + sgn(dAC4) +
+    'pp</b>　排五 <b class="' + cls(dAC5) + '">' + sgn(dAC5) + 'pp</b></p>');
+  H.push('<p style="margin:4px 0 0;font-size:13px">相对基准：双共振 − 两者都没有 → 排四 <b class="' + cls(dAD4) + '">' + sgn(dAD4) +
+    'pp</b>　排五 <b class="' + cls(dAD5) + '">' + sgn(dAD5) + 'pp</b></p>');
+  H.push('<p class="dim" style="margin:6px 0 0">形态判定：①对子 ②极值跨度 ③满九互补 ④单边连走 3 期，<b>任一触发即算触发</b>（不要求四个同时成立）。' +
+    '单套 Top5 固定 5 注/期，中 +90、未中 −5。</p>');
+  return H.join("");
 }
 
 function p1(x) { return x.toFixed(1) + "%"; }
@@ -1070,7 +1170,7 @@ function sigListHTML(rows, all) {
   var show = all ? rows : rows.slice(Math.max(0, rows.length - 20));
   var H = [];
   H.push('<table class="sigT"><tr><th>期号</th><th>开奖日期</th><th>实际万十</th>' +
-    '<th>排四 万/十</th><th>排五 万/十</th><th>共同数字</th><th>排四Top5</th><th>排五Top5</th></tr>');
+    '<th>排四 万/十</th><th>排五 万/十</th><th>共同数字</th><th>形态</th><th>排四Top5</th><th>排五Top5</th></tr>');
   show.slice().reverse().forEach(function (r) {
     var both = r.IW.length && r.IS.length;
     H.push('<tr><td class="mono">' + r.iss + '</td><td class="dim">' + r.date + '</td>' +
@@ -1080,6 +1180,7 @@ function sigListHTML(rows, all) {
       '<td class="mono">' + (r.IW.length || r.IS.length
         ? '万' + r.IW.length + '·十' + r.IS.length + (both ? ' <span class="tagOk">双</span>' : ' <span class="dim">单</span>')
         : '<span class="dim">无</span>') + '</td>' +
+      '<td class="mono">' + (r.trig && r.trig.hit ? r.trig.ids.join("") : '<span class="dim">—</span>') + '</td>' +
       '<td class="' + (r.hit4 ? "tagOk" : "dim") + '">' + (r.hit4 ? "中" : "—") + '</td>' +
       '<td class="' + (r.hit5 ? "tagOk" : "dim") + '">' + (r.hit5 ? "中" : "—") + '</td></tr>');
   });
@@ -1089,10 +1190,11 @@ function sigListHTML(rows, all) {
 }
 
 function runSig(k) {
-  var tb = document.getElementById("sigTb"), lb = document.getElementById("sigLb");
+  var tb = document.getElementById("sigTb"), lb = document.getElementById("sigLb"), xb = document.getElementById("xsTb");
   if (!tb || !lb) return;
   tb.innerHTML = '<p class="hint">正在前向推演 ' + k + ' 期…</p>';
   lb.innerHTML = '';
+  if (xb) xb.innerHTML = '<p class="hint">正在前向推演 ' + k + ' 期…</p>';
   var btns = document.querySelectorAll(".sigWin button");
   for (var i = 0; i < btns.length; i++) {
     btns[i].className = "v2btn" + (btns[i].getAttribute("data-k") === String(k) ? " on" : "");
@@ -1101,6 +1203,7 @@ function runSig(k) {
     try {
       var rows = sigCalc(k);
       tb.innerHTML = statTableHTML(rows);
+      if (xb) xb.innerHTML = xsHTML(rows);
       lb.innerHTML = '<button class="v2btn" id="btnMore">展开全部 ' + rows.length + ' 期</button>' +
         '<div id="sigRows">' + sigListHTML(rows, false) + '</div>';
       var bm = document.getElementById("btnMore"), on = false;
@@ -1135,7 +1238,13 @@ function render() {
     '<div class="sigWin v2win"><button class="v2btn on" data-k="30">近30期</button>' +
     '<button class="v2btn" data-k="60">近60期</button><button class="v2btn" data-k="90">近90期</button>' +
     '<button class="v2btn" data-k="180">近180期</button></div><div id="sigTb"></div></div>');
-  H.push('<div class="card"><h2>③ 逐期明细</h2><div id="sigLb"></div></div>');
+  H.push('<div class="card"><h2>③ 经典形态触发 × 双位交集（交叉验证）</h2>' +
+    '<p class="hint">把「排五四大经典形态触发」叠到交集信号上：形态任一触发即算触发，不用四个同时成立；' +
+    '看两套 Top5 的原组合在「双信号共振」时是否更准。</p>' +
+    '<div class="sigWin v2win"><button class="v2btn on" data-k="30">近30期</button>' +
+    '<button class="v2btn" data-k="60">近60期</button><button class="v2btn" data-k="90">近90期</button>' +
+    '<button class="v2btn" data-k="180">近180期</button></div><div id="xsTb"></div></div>');
+  H.push('<div class="card"><h2>④ 逐期明细</h2><div id="sigLb"></div></div>');
   document.getElementById("app").innerHTML = H.join("");
   bindSig();
   runSig(30);
