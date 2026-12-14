@@ -1031,14 +1031,16 @@ function sigStat(rows) {
   return { A: packG(A), B: packG(B), T: packG(rows) };
 }
 
-/* ---- 经典形态 × 双位交集：四象限交叉验证 ---- */
+/* ---- 经典形态 × 双位交集：交叉验证（含“形态强度”分层） ---- */
 function xsStat(rows) {
-  var G = { A: [], B: [], C: [], D: [] };
+  var G = { A2: [], A1: [], B: [], C: [], D: [], S0: [], S1: [], S2: [] };
   rows.forEach(function (r) {
-    var th = r.trig && r.trig.hit;
-    if (r.dual && th) G.A.push(r);
+    var c = (r.trig && r.trig.ids) ? r.trig.ids.length : 0;
+    if (c === 0) G.S0.push(r); else if (c === 1) G.S1.push(r); else G.S2.push(r);
+    if (r.dual && c >= 2) G.A2.push(r);
+    else if (r.dual && c === 1) G.A1.push(r);
     else if (r.dual) G.B.push(r);
-    else if (th) G.C.push(r);
+    else if (c > 0) G.C.push(r);
     else G.D.push(r);
   });
   return G;
@@ -1063,8 +1065,8 @@ function xsHTML(rows) {
     H.push('<p class="hint" style="margin:2px 0 8px">当期信号：' +
       (cur.dual ? '<b class="tagOk">双位交集成立</b>' : '<b class="dim">无交集</b>') +
       '（万' + setTxt(cur.IW) + ' 十' + setTxt(cur.IS) + '） × ' +
-      (cur.tg.hit ? '<b class="tagOk">形态 ' + cur.tg.ids.join("") + ' 触发</b>' : '<b class="dim">形态未触发</b>') +
-      (cur.dual && cur.tg.hit ? ' → <b class="tagOk">双信号共振</b>' : ' → <span class="dim">未共振</span>') + '</p>');
+      (cur.tg.hit ? '<b class="tagOk">形态 ' + cur.tg.ids.join("") + ' 触发（' + cur.tg.ids.length + ' 个）</b>' : '<b class="dim">形态未触发（0 个）</b>') +
+      (cur.dual && cur.tg.hit ? ' → <b class="tagOk">' + (cur.tg.ids.length >= 2 ? '强共振' : '弱共振（仅 1 个形态）') + '</b>' : ' → <span class="dim">未共振</span>') + '</p>');
   }
   function row(name, g, tip) {
     return '<tr><td>' + name + '<div class="dim" style="font-size:11.5px">' + tip + '</div></td>' +
@@ -1074,28 +1076,37 @@ function xsHTML(rows) {
       '<td class="n">' + g.any + ' / ' + g.n + '<br><b>' + p1(g.ra) + '</b></td>' +
       '<td class="n">' + sn(g.p4) + '</td><td class="n">' + sn(g.p5) + '</td></tr>';
   }
-  var A = packG(G.A), B = packG(G.B), C = packG(G.C), D = packG(G.D), T = packG(rows);
+  var A2 = packG(G.A2), A1 = packG(G.A1), B = packG(G.B), C = packG(G.C), D = packG(G.D), T = packG(rows);
   H.push('<table class="sigT"><tr><th>分组</th><th>期数</th><th>排四 Top5 命中</th><th>排五 Top5 命中</th>' +
     '<th>两套任一命中</th><th>排四净盈亏</th><th>排五净盈亏</th></tr>');
-  H.push(row("A 双共振：交集 + 形态", A, "两个条件同时成立，这才是你要看的“双信号”"));
+  H.push(row("A 强共振：交集 + 形态≥2 个", A2, "宽条件收窄成真共振，这是重点看的一档"));
+  H.push(row("A′ 弱共振：交集 + 形态仅 1 个", A1, "交集成立但只触发一个形态"));
   H.push(row("B 只有交集（形态未触发）", B, "对照 1：去掉形态后的交集表现"));
   H.push(row("C 只有形态（无交集）", C, "对照 2：只有形态、没有撞号"));
   H.push(row("D 两者都没有", D, "基准线"));
   H.push(row("全部期数", T, "不筛选"));
   H.push('</table>');
-  var dAB4 = A.n && B.n ? A.r4 - B.r4 : 0, dAB5 = A.n && B.n ? A.r5 - B.r5 : 0;
-  var dAC4 = A.n && C.n ? A.r4 - C.r4 : 0, dAC5 = A.n && C.n ? A.r5 - C.r5 : 0;
-  var dAD4 = A.n && D.n ? A.r4 - D.r4 : 0, dAD5 = A.n && D.n ? A.r5 - D.r5 : 0;
+  var S0 = packG(G.S0), S1 = packG(G.S1), S2 = packG(G.S2);
+  H.push('<p style="margin:12px 0 4px;font-size:13px"><b>形态强度分层</b>（不看交集，只看当期触发几个形态）</p>');
+  H.push('<table class="sigT"><tr><th>触发个数</th><th>期数</th><th>排四 Top5 命中</th><th>排五 Top5 命中</th>' +
+    '<th>两套任一命中</th><th>排四净盈亏</th><th>排五净盈亏</th></tr>');
+  H.push(row("0 个（形态未触发）", S0, "全部形态静默"));
+  H.push(row("1 个", S1, "只触发一个形态"));
+  H.push(row("≥2 个", S2, "多形态叠加，越往后越该有区分度"));
+  H.push('</table>');
+  var dAB4 = A2.n && B.n ? A2.r4 - B.r4 : 0, dAB5 = A2.n && B.n ? A2.r5 - B.r5 : 0;
+  var dA14 = A2.n && A1.n ? A2.r4 - A1.r4 : 0, dA15 = A2.n && A1.n ? A2.r5 - A1.r5 : 0;
+  var dAD4 = A2.n && D.n ? A2.r4 - D.r4 : 0, dAD5 = A2.n && D.n ? A2.r5 - D.r5 : 0;
   function cls(x) { return x >= 0 ? "tagOk" : "tagNo"; }
   function sgn(x) { return (x >= 0 ? "+" : "") + x.toFixed(1); }
-  H.push('<p style="margin:8px 0 0;font-size:13px">形态带来的增量：双共振 − 仅交集 → 排四 <b class="' + cls(dAB4) + '">' + sgn(dAB4) +
+  H.push('<p style="margin:8px 0 0;font-size:13px">形态≥2 带来的增量：强共振 − 仅交集 → 排四 <b class="' + cls(dAB4) + '">' + sgn(dAB4) +
     'pp</b>　排五 <b class="' + cls(dAB5) + '">' + sgn(dAB5) + 'pp</b></p>');
-  H.push('<p style="margin:4px 0 0;font-size:13px">交集带来的增量：双共振 − 仅形态 → 排四 <b class="' + cls(dAC4) + '">' + sgn(dAC4) +
-    'pp</b>　排五 <b class="' + cls(dAC5) + '">' + sgn(dAC5) + 'pp</b></p>');
-  H.push('<p style="margin:4px 0 0;font-size:13px">相对基准：双共振 − 两者都没有 → 排四 <b class="' + cls(dAD4) + '">' + sgn(dAD4) +
+  H.push('<p style="margin:4px 0 0;font-size:13px">强度差：强共振 − 弱共振 → 排四 <b class="' + cls(dA14) + '">' + sgn(dA14) +
+    'pp</b>　排五 <b class="' + cls(dA15) + '">' + sgn(dA15) + 'pp</b></p>');
+  H.push('<p style="margin:4px 0 0;font-size:13px">相对基准：强共振 − 两者都没有 → 排四 <b class="' + cls(dAD4) + '">' + sgn(dAD4) +
     'pp</b>　排五 <b class="' + cls(dAD5) + '">' + sgn(dAD5) + 'pp</b></p>');
-  H.push('<p class="dim" style="margin:6px 0 0">形态判定：①对子 ②极值跨度 ③满九互补 ④单边连走 3 期，<b>任一触发即算触发</b>（不要求四个同时成立）。' +
-    '单套 Top5 固定 5 注/期，中 +90、未中 −5。</p>');
+  H.push('<p class="dim" style="margin:6px 0 0">形态判定：①对子 ②极值跨度 ③满九互补 ④单边连走 3 期，任一触发即算触发；' +
+    '“≥2 个”指当期同时触发两个以上形态。单套 Top5 固定 5 注/期，中 +90、未中 −5。</p>');
   return H.join("");
 }
 
@@ -1240,7 +1251,7 @@ function render() {
     '<button class="v2btn" data-k="180">近180期</button></div><div id="sigTb"></div></div>');
   H.push('<div class="card"><h2>③ 经典形态触发 × 双位交集（交叉验证）</h2>' +
     '<p class="hint">把「排五四大经典形态触发」叠到交集信号上：形态任一触发即算触发，不用四个同时成立；' +
-    '看两套 Top5 的原组合在「双信号共振」时是否更准。</p>' +
+    '并按触发个数分「强共振 ≥2 个」与「弱共振 1 个」两档，看两套 Top5 的原组合在真共振时是否更准。</p>' +
     '<div class="sigWin v2win"><button class="v2btn on" data-k="30">近30期</button>' +
     '<button class="v2btn" data-k="60">近60期</button><button class="v2btn" data-k="90">近90期</button>' +
     '<button class="v2btn" data-k="180">近180期</button></div><div id="xsTb"></div></div>');
