@@ -975,42 +975,10 @@ function sigCalc(k) {
     out.push({ iss: FULL[e].iss, date: FULL[e].date, aw: aw, as: as,
       actTxt: aw + "" + as, q4: q4, q5: q5,
       W4: W4, S4: S4, W5: W5, S5: S5, IW: IW, IS: IS,
-      trig: cTrigAt(rows, e),
       dual: IW.length > 0 && IS.length > 0,
       hit4: q4.indexOf(act) >= 0, hit5: q5.indexOf(act) >= 0 });
   }
   return out;
-}
-
-/* 排五经典形态触发判定（只用 e 期之前的数据，无未来函数）
-   ① 对子/叠码（最近3期任一） ② 极值跨度（上期跨度 0/1/8/9）
-   ③ 满九互补（最近3期任一，和值=9） ④ 单边形态连走3期（全奇/全偶/全大/全小）
-   只要有一个形态触发即算触发（OR，不要求四个同时成立）。 */
-function cTrigAt(rows, e) {
-  var w = [], s = [], k, ids = [];
-  for (k = 1; k <= 3; k++) {
-    var r = rows[e - k];
-    if (!r) break;
-    w.push(r[0]); s.push(r[3]);
-  }
-  if (!w.length) return { hit: false, ids: [] };
-  var dup = false, cmp = false;
-  for (k = 0; k < w.length; k++) {
-    if (w[k] === s[k]) dup = true;
-    if ((w[k] + s[k]) === 9) cmp = true;
-  }
-  if (dup) ids.push("①");
-  var sp = Math.abs(w[0] - s[0]);
-  if (sp <= 1 || sp >= 8) ids.push("②");
-  if (cmp) ids.push("③");
-  if (w.length >= 3) {
-    var o1 = w[0] % 2 === 1 && s[0] % 2 === 1, o2 = w[1] % 2 === 1 && s[1] % 2 === 1, o3 = w[2] % 2 === 1 && s[2] % 2 === 1;
-    var e1 = w[0] % 2 === 0 && s[0] % 2 === 0, e2 = w[1] % 2 === 0 && s[1] % 2 === 0, e3 = w[2] % 2 === 0 && s[2] % 2 === 0;
-    var b1 = w[0] >= 5 && s[0] >= 5, b2 = w[1] >= 5 && s[1] >= 5, b3 = w[2] >= 5 && s[2] >= 5;
-    var s1 = w[0] < 5 && s[0] < 5, s2 = w[1] < 5 && s[1] < 5, s3 = w[2] < 5 && s[2] < 5;
-    if ((o1 && o2 && o3) || (e1 && e2 && e3) || (b1 && b2 && b3) || (s1 && s2 && s3)) ids.push("④");
-  }
-  return { hit: ids.length > 0, ids: ids };
 }
 
 function packG(g) {
@@ -1032,88 +1000,13 @@ function sigStat(rows) {
 }
 
 /* 离线预算结果（scripts/qstat_build.js 生成，全量前向推演，页面直接渲染，手机端零计算） */
+var CURSETS = null;
+var RSTAT = {"gen":"2026-12-14","odds":9.5,"breakEven":21.05,"all":{"n":1409,"h":318,"rate":22.57,"lift":1.13,"z":2.41,"roi":7.2},"base":{"n":2207,"h":478,"rate":21.66,"lift":1.08,"z":1.95,"roi":2.88},"sameParity":{"n":798,"h":160,"rate":20.05,"lift":1,"z":0.04,"roi":-4.76},"recent3":{"n":209,"h":50,"rate":23.92,"lift":1.2,"z":1.42,"roi":13.64},"years":[{"y":2006,"n":51,"h":12,"rate":23.53,"lift":1.18},{"y":2007,"n":57,"h":10,"rate":17.54,"lift":0.88},{"y":2008,"n":71,"h":20,"rate":28.17,"lift":1.41},{"y":2009,"n":79,"h":12,"rate":15.19,"lift":0.76},{"y":2010,"n":63,"h":11,"rate":17.46,"lift":0.87},{"y":2011,"n":56,"h":15,"rate":26.79,"lift":1.34},{"y":2012,"n":74,"h":20,"rate":27.03,"lift":1.35},{"y":2013,"n":64,"h":11,"rate":17.19,"lift":0.86},{"y":2014,"n":77,"h":12,"rate":15.58,"lift":0.78},{"y":2015,"n":61,"h":12,"rate":19.67,"lift":0.98},{"y":2016,"n":60,"h":15,"rate":25,"lift":1.25},{"y":2017,"n":79,"h":19,"rate":24.05,"lift":1.2},{"y":2018,"n":82,"h":20,"rate":24.39,"lift":1.22},{"y":2019,"n":73,"h":19,"rate":26.03,"lift":1.3},{"y":2020,"n":51,"h":12,"rate":23.53,"lift":1.18},{"y":2021,"n":79,"h":18,"rate":22.78,"lift":1.14},{"y":2022,"n":58,"h":14,"rate":24.14,"lift":1.21},{"y":2023,"n":65,"h":16,"rate":24.62,"lift":1.23},{"y":2024,"n":77,"h":19,"rate":24.68,"lift":1.23},{"y":2025,"n":62,"h":15,"rate":24.19,"lift":1.21},{"y":2026,"n":70,"h":16,"rate":22.86,"lift":1.14}],"last30":[{"iss":"26333","date":"2026-12-13","I":[4,9],"as":4,"hit":1},{"iss":"26323","date":"2026-12-03","I":[8,9],"as":3,"hit":0},{"iss":"26313","date":"2026-11-23","I":[8,9],"as":6,"hit":0},{"iss":"26312","date":"2026-11-22","I":[8,9],"as":4,"hit":0},{"iss":"26306","date":"2026-11-16","I":[5,6],"as":4,"hit":0},{"iss":"26298","date":"2026-11-08","I":[6,7],"as":0,"hit":0},{"iss":"26291","date":"2026-11-01","I":[4,5],"as":2,"hit":0},{"iss":"26289","date":"2026-10-30","I":[3,6],"as":5,"hit":0},{"iss":"26279","date":"2026-10-20","I":[2,3],"as":8,"hit":0},{"iss":"26270","date":"2026-10-11","I":[5,6],"as":2,"hit":0},{"iss":"26269","date":"2026-10-10","I":[5,6],"as":4,"hit":0},{"iss":"26265","date":"2026-10-06","I":[5,6],"as":6,"hit":1},{"iss":"26259","date":"2026-09-26","I":[2,3],"as":0,"hit":0},{"iss":"26258","date":"2026-09-25","I":[5,6],"as":4,"hit":0},{"iss":"26257","date":"2026-09-24","I":[2,3],"as":3,"hit":1},{"iss":"26250","date":"2026-09-17","I":[2,3],"as":8,"hit":0},{"iss":"26241","date":"2026-09-08","I":[6,9],"as":7,"hit":0},{"iss":"26218","date":"2026-08-16","I":[4,5],"as":5,"hit":1},{"iss":"26216","date":"2026-08-14","I":[6,7],"as":0,"hit":0},{"iss":"26212","date":"2026-08-10","I":[6,9],"as":4,"hit":0},{"iss":"26200","date":"2026-07-29","I":[3,8],"as":2,"hit":0},{"iss":"26190","date":"2026-07-19","I":[8,9],"as":0,"hit":0},{"iss":"26187","date":"2026-07-16","I":[6,7],"as":7,"hit":1},{"iss":"26185","date":"2026-07-14","I":[5,6],"as":7,"hit":0},{"iss":"26177","date":"2026-07-06","I":[2,3],"as":7,"hit":0},{"iss":"26173","date":"2026-07-02","I":[6,7],"as":7,"hit":1},{"iss":"26172","date":"2026-07-01","I":[4,5],"as":1,"hit":0},{"iss":"26168","date":"2026-06-27","I":[4,9],"as":7,"hit":0},{"iss":"26161","date":"2026-06-20","I":[4,5],"as":0,"hit":0},{"iss":"26160","date":"2026-06-19","I":[4,5],"as":6,"hit":0}]};
+
+/* 离线预算结果 */
 var QSTAT = {"gen":"2026-12-14","n":7808,"span":"2004-11-14 → 2026-12-13","start":400,"sample":7408,"base":{"r4":5.54805615550756,"r5":4.792116630669546,"hb":1.511879049676026,"exp":1.3909287257019438},"tier":[{"k":"1 注（1×1 单点双撞）","n":1233,"hb":14,"hbRate":1.1354420113544201,"expRate":1,"lift":1.1354420113544201,"z":0.47798837626064106,"h4":71,"r4":5.7583130575831305,"h5":57,"r5":4.622871046228711,"bet":1233,"pnl4":580,"pnl5":-750,"pnlB":97},{"k":"2–3 注（较锐）","n":2179,"hb":48,"hbRate":2.202845341899954,"expRate":2.185406149609913,"lift":1.0079798404031919,"z":0.055678441845827514,"h4":118,"r4":5.41532813217072,"h5":111,"r5":5.0940798531436435,"bet":4762,"pnl4":315,"pnl5":-350,"pnlB":-202},{"k":"4–6 注（中等）","n":865,"hb":44,"hbRate":5.086705202312139,"expRate":4.580346820809249,"lift":1.110550227158001,"z":0.7123574293958663,"h4":52,"r4":6.011560693641618,"h5":46,"r5":5.317919075144509,"bet":3962,"pnl4":615,"pnl5":45,"pnlB":218},{"k":"7 注以上（很宽）","n":40,"hb":6,"hbRate":15,"expRate":8.675,"lift":1.7291066282420748,"z":1.4212187986901546,"h4":4,"r4":10,"h5":4,"r5":10,"bet":347,"pnl4":180,"pnl5":180,"pnlB":223},{"k":"交集全部","n":4317,"hb":112,"hbRate":2.5943942552698633,"expRate":2.3868427148482745,"lift":1.0869565217391304,"z":0.8934101960532341,"h4":245,"r4":5.675237433402826,"h5":218,"r5":5.049803104007412,"bet":10304,"pnl4":1690,"pnl5":-875,"pnlB":336},{"k":"无交集（对照）","n":3091,"hb":0,"hbRate":0,"expRate":0,"lift":0,"z":0,"h4":166,"r4":5.37043028146231,"h5":137,"r5":4.432222581688774,"bet":0,"pnl4":315,"pnl5":-2440,"pnlB":0}],"rank":[{"k":"第 1–2 名（核心胆码撞上）","n":4287,"hb":112,"hbRate":2.6125495684627946,"expRate":2.3944483321670167,"lift":1.0910862152946907,"z":0.9341032299772551,"h4":241,"r4":5.621646839281548,"h5":217,"r5":5.0618147888966645,"bet":10265,"pnl4":1460,"pnl5":-820,"pnlB":375},{"k":"第 3 名","n":27,"hb":0,"hbRate":0,"expRate":1.3333333333333333,"lift":0,"z":-0.6040404496926218,"h4":3,"r4":11.11111111111111,"h5":1,"r5":3.7037037037037033,"bet":36,"pnl4":150,"pnl5":-40,"pnlB":-36},{"k":"第 4–5 名（尾位凑数）","n":3,"hb":0,"hbRate":0,"expRate":1,"lift":0,"z":-0.17407765595569782,"h4":1,"r4":33.33333333333333,"h5":0,"r5":0,"bet":3,"pnl4":80,"pnl5":-15,"pnlB":-3}],"years":[{"y":2026,"nAll":333,"nD":206,"nN":127,"hb":6,"hbRate":2.912621359223301,"expRate":2.4902912621359223,"lift":1.1695906432748537,"z":0.39,"r4":6.310679611650485,"r4N":8.661417322834646,"dif4":-2.350737711184161,"r5":5.825242718446602,"r5N":4.724409448818897,"dif5":1.1008332696277048},{"y":2025,"nAll":351,"nD":209,"nN":142,"hb":7,"hbRate":3.349282296650718,"expRate":2.5023923444976077,"lift":1.338432122370937,"z":0.78,"r4":4.784688995215311,"r4N":4.225352112676056,"dif4":0.5593368825392551,"r5":5.263157894736842,"r5N":4.225352112676056,"dif5":1.0378057820607856},{"y":2024,"nAll":352,"nD":209,"nN":143,"hb":7,"hbRate":3.349282296650718,"expRate":2.574162679425837,"lift":1.301115241635688,"z":0.71,"r4":7.177033492822966,"r4N":2.797202797202797,"dif4":4.37983069562017,"r5":3.827751196172249,"r5N":2.797202797202797,"dif5":1.0305483989694517},{"y":2023,"nAll":351,"nD":207,"nN":144,"hb":4,"hbRate":1.932367149758454,"expRate":2.463768115942029,"lift":0.7843137254901961,"z":-0.49,"r4":5.314009661835748,"r4N":2.083333333333333,"dif4":3.2306763285024154,"r5":4.830917874396135,"r5N":6.25,"dif5":-1.4190821256038646},{"y":2022,"nAll":351,"nD":206,"nN":145,"hb":8,"hbRate":3.8834951456310676,"expRate":2.349514563106796,"lift":1.6528925619834711,"z":1.45,"r4":5.339805825242718,"r4N":3.4482758620689653,"dif4":1.8915299631737525,"r5":3.8834951456310676,"r5N":6.206896551724138,"dif5":-2.3234014060930703},{"y":2021,"nAll":351,"nD":228,"nN":123,"hb":6,"hbRate":2.631578947368421,"expRate":2.530701754385965,"lift":1.0398613518197573,"z":0.1,"r4":7.456140350877193,"r4N":6.504065040650407,"dif4":0.9520753102267854,"r5":1.7543859649122806,"r5N":3.2520325203252036,"dif5":-1.497646555412923},{"y":2020,"nAll":312,"nD":195,"nN":117,"hb":5,"hbRate":2.564102564102564,"expRate":2.246153846153846,"lift":1.141552511415525,"z":0.3,"r4":3.5897435897435894,"r4N":6.837606837606838,"dif4":-3.2478632478632488,"r5":6.666666666666667,"r5N":2.564102564102564,"dif5":4.102564102564103},{"y":2019,"nAll":351,"nD":211,"nN":140,"hb":3,"hbRate":1.4218009478672986,"expRate":2.4218009478672986,"lift":0.5870841487279843,"z":-0.94,"r4":7.5829383886255926,"r4N":2.857142857142857,"dif4":4.725795531482735,"r5":6.161137440758294,"r5N":5,"dif5":1.161137440758294},{"y":2018,"nAll":358,"nD":217,"nN":141,"hb":3,"hbRate":1.3824884792626728,"expRate":2.5161290322580645,"lift":0.5494505494505495,"z":-1.07,"r4":3.686635944700461,"r4N":4.25531914893617,"dif4":-0.5686832042357093,"r5":5.990783410138248,"r5N":4.964539007092199,"dif5":1.0262444030460491},{"y":2017,"nAll":358,"nD":222,"nN":136,"hb":5,"hbRate":2.2522522522522523,"expRate":2.472972972972973,"lift":0.9107468123861567,"z":-0.21,"r4":2.2522522522522523,"r4N":5.88235294117647,"dif4":-3.6301006889242178,"r5":4.504504504504505,"r5N":2.941176470588235,"dif5":1.5633280339162696},{"y":2016,"nAll":359,"nD":213,"nN":146,"hb":7,"hbRate":3.286384976525822,"expRate":2.455399061032864,"lift":1.338432122370937,"z":0.78,"r4":5.633802816901409,"r4N":6.164383561643835,"dif4":-0.5305807447424264,"r5":3.286384976525822,"r5N":2.73972602739726,"dif5":0.5466589491285618},{"y":2015,"nAll":358,"nD":208,"nN":150,"hb":9,"hbRate":4.326923076923077,"expRate":2.3221153846153846,"lift":1.8633540372670807,"z":1.92,"r4":8.653846153846153,"r4N":6.666666666666667,"dif4":1.9871794871794863,"r5":7.6923076923076925,"r5N":5.333333333333334,"dif5":2.3589743589743586},{"y":2014,"nAll":357,"nD":205,"nN":152,"hb":5,"hbRate":2.4390243902439024,"expRate":2.453658536585366,"lift":0.9940357852882704,"z":-0.01,"r4":5.365853658536586,"r4N":2.631578947368421,"dif4":2.734274711168165,"r5":6.829268292682928,"r5N":7.894736842105263,"dif5":-1.0654685494223353},{"y":2013,"nAll":358,"nD":216,"nN":142,"hb":4,"hbRate":1.8518518518518516,"expRate":2.259259259259259,"lift":0.819672131147541,"z":-0.4,"r4":2.314814814814815,"r4N":9.15492957746479,"dif4":-6.840114762649975,"r5":6.481481481481481,"r5N":1.4084507042253522,"dif5":5.073030777256129},{"y":2012,"nAll":359,"nD":215,"nN":144,"hb":5,"hbRate":2.3255813953488373,"expRate":2.558139534883721,"lift":0.9090909090909091,"z":-0.22,"r4":5.5813953488372094,"r4N":6.25,"dif4":-0.6686046511627906,"r5":3.7209302325581395,"r5N":5.555555555555555,"dif5":-1.8346253229974159},{"y":2011,"nAll":358,"nD":201,"nN":157,"hb":2,"hbRate":0.9950248756218906,"expRate":2.2139303482587063,"lift":0.44943820224719105,"z":-1.17,"r4":6.467661691542288,"r4N":5.7324840764331215,"dif4":0.7351776151091665,"r5":5.472636815920398,"r5N":4.45859872611465,"dif5":1.0140380898057488},{"y":2010,"nAll":358,"nD":217,"nN":141,"hb":4,"hbRate":1.8433179723502304,"expRate":2.3087557603686637,"lift":0.7984031936127745,"z":-0.46,"r4":4.6082949308755765,"r4N":2.8368794326241136,"dif4":1.771415498251463,"r5":5.0691244239631335,"r5N":4.964539007092199,"dif5":0.10458541687093437},{"y":2009,"nAll":358,"nD":182,"nN":176,"hb":6,"hbRate":3.296703296703297,"expRate":2.4065934065934065,"lift":1.3698630136986303,"z":0.78,"r4":7.142857142857142,"r4N":5.113636363636364,"dif4":2.029220779220778,"r5":4.945054945054945,"r5N":4.545454545454546,"dif5":0.3996003996003994},{"y":2008,"nAll":359,"nD":180,"nN":179,"hb":5,"hbRate":2.7777777777777777,"expRate":2.327777777777778,"lift":1.1933174224343674,"z":0.4,"r4":6.666666666666667,"r4N":6.70391061452514,"dif4":-0.03724394785847274,"r5":6.111111111111111,"r5N":3.35195530726257,"dif5":2.759155803848541},{"y":2007,"nAll":357,"nD":180,"nN":177,"hb":7,"hbRate":3.888888888888889,"expRate":2.033333333333333,"lift":1.912568306010929,"z":1.76,"r4":6.666666666666667,"r4N":6.779661016949152,"dif4":-0.11299435028248528,"r5":4.444444444444445,"r5N":5.649717514124294,"dif5":-1.2052730696798495},{"y":2006,"nAll":357,"nD":190,"nN":167,"hb":4,"hbRate":2.1052631578947367,"expRate":2.1,"lift":1.0025062656641603,"z":0.01,"r4":7.368421052631578,"r4N":7.18562874251497,"dif4":0.18279231011660801,"r5":3.684210526315789,"r5N":3.592814371257485,"dif5":0.09139615505830401},{"y":2005,"nAll":2,"nD":0,"nN":2,"hb":0,"hbRate":0,"expRate":0,"lift":0,"z":0,"r4":0,"r4N":0,"dif4":0,"r5":0,"r5N":0,"dif5":0}],"perm":[{"name":"排四 Top5 命中（交集 − 无交集）","obs":0.30480715194051555,"p":0.5965,"rounds":2000,"nD":4317,"nN":3091},{"name":"排五 Top5 命中（交集 − 无交集）","obs":0.6175805223186384,"p":0.2335,"rounds":2000,"nD":4317,"nN":3091}],"chk":{"n":180,"dual":104}};
 
-/* ---- 经典形态 × 双位交集：交叉验证（含“形态强度”分层） ---- */
-function xsStat(rows) {
-  var G = { A2: [], A1: [], B: [], C: [], D: [], S0: [], S1: [], S2: [] };
-  rows.forEach(function (r) {
-    var c = (r.trig && r.trig.ids) ? r.trig.ids.length : 0;
-    if (c === 0) G.S0.push(r); else if (c === 1) G.S1.push(r); else G.S2.push(r);
-    if (r.dual && c >= 2) G.A2.push(r);
-    else if (r.dual && c === 1) G.A1.push(r);
-    else if (r.dual) G.B.push(r);
-    else if (c > 0) G.C.push(r);
-    else G.D.push(r);
-  });
-  return G;
-}
 
-/* 当期（下一期）的双信号状态 */
-function curSigTxt() {
-  var rowsAll = DATA.map(function (r) { return r.n; });
-  var p4 = p4Top5(DATA.map(function (r) { return r.n.slice(0, 4); }));
-  var p5 = p5PicksAt(DATA).picks;
-  var W4 = uniqAsc(p4.map(function (x) { return x.a; })), S4 = uniqAsc(p4.map(function (x) { return x.b; }));
-  var W5 = uniqAsc(p5.map(function (x) { return x.w; })), S5 = uniqAsc(p5.map(function (x) { return x.s; }));
-  var IW = W4.filter(function (d) { return W5.indexOf(d) >= 0; });
-  var IS = S4.filter(function (d) { return S5.indexOf(d) >= 0; });
-  return { IW: IW, IS: IS, dual: IW.length > 0 && IS.length > 0, tg: cTrigAt(rowsAll, rowsAll.length) };
-}
-
-function xsHTML(rows) {
-  var G = xsStat(rows), H = [], cur = null;
-  try { cur = curSigTxt(); } catch (e) { cur = null; }
-  if (cur) {
-    H.push('<p class="hint" style="margin:2px 0 8px">当期信号：' +
-      (cur.dual ? '<b class="tagOk">双位交集成立</b>' : '<b class="dim">无交集</b>') +
-      '（万' + setTxt(cur.IW) + ' 十' + setTxt(cur.IS) + '） × ' +
-      (cur.tg.hit ? '<b class="tagOk">形态 ' + cur.tg.ids.join("") + ' 触发（' + cur.tg.ids.length + ' 个）</b>' : '<b class="dim">形态未触发（0 个）</b>') +
-      (cur.dual && cur.tg.hit ? ' → <b class="tagOk">' + (cur.tg.ids.length >= 2 ? '强共振' : '弱共振（仅 1 个形态）') + '</b>' : ' → <span class="dim">未共振</span>') + '</p>');
-  }
-  function row(name, g, tip) {
-    return '<tr><td>' + name + '<div class="dim" style="font-size:11.5px">' + tip + '</div></td>' +
-      '<td class="n">' + g.n + '</td>' +
-      '<td class="n">' + g.h4 + ' / ' + g.n + '<br><b>' + p1(g.r4) + '</b></td>' +
-      '<td class="n">' + g.h5 + ' / ' + g.n + '<br><b>' + p1(g.r5) + '</b></td>' +
-      '<td class="n">' + g.any + ' / ' + g.n + '<br><b>' + p1(g.ra) + '</b></td>' +
-      '<td class="n">' + sn(g.p4) + '</td><td class="n">' + sn(g.p5) + '</td></tr>';
-  }
-  var A2 = packG(G.A2), A1 = packG(G.A1), B = packG(G.B), C = packG(G.C), D = packG(G.D), T = packG(rows);
-  H.push('<table class="sigT"><tr><th>分组</th><th>期数</th><th>排四 Top5 命中</th><th>排五 Top5 命中</th>' +
-    '<th>两套任一命中</th><th>排四净盈亏</th><th>排五净盈亏</th></tr>');
-  H.push(row("A 强共振：交集 + 形态≥2 个", A2, "宽条件收窄成真共振，这是重点看的一档"));
-  H.push(row("A′ 弱共振：交集 + 形态仅 1 个", A1, "交集成立但只触发一个形态"));
-  H.push(row("B 只有交集（形态未触发）", B, "对照 1：去掉形态后的交集表现"));
-  H.push(row("C 只有形态（无交集）", C, "对照 2：只有形态、没有撞号"));
-  H.push(row("D 两者都没有", D, "基准线"));
-  H.push(row("全部期数", T, "不筛选"));
-  H.push('</table>');
-  var S0 = packG(G.S0), S1 = packG(G.S1), S2 = packG(G.S2);
-  H.push('<p style="margin:12px 0 4px;font-size:13px"><b>形态强度分层</b>（不看交集，只看当期触发几个形态）</p>');
-  H.push('<table class="sigT"><tr><th>触发个数</th><th>期数</th><th>排四 Top5 命中</th><th>排五 Top5 命中</th>' +
-    '<th>两套任一命中</th><th>排四净盈亏</th><th>排五净盈亏</th></tr>');
-  H.push(row("0 个（形态未触发）", S0, "全部形态静默"));
-  H.push(row("1 个", S1, "只触发一个形态"));
-  H.push(row("≥2 个", S2, "多形态叠加，越往后越该有区分度"));
-  H.push('</table>');
-  var dAB4 = A2.n && B.n ? A2.r4 - B.r4 : 0, dAB5 = A2.n && B.n ? A2.r5 - B.r5 : 0;
-  var dA14 = A2.n && A1.n ? A2.r4 - A1.r4 : 0, dA15 = A2.n && A1.n ? A2.r5 - A1.r5 : 0;
-  var dAD4 = A2.n && D.n ? A2.r4 - D.r4 : 0, dAD5 = A2.n && D.n ? A2.r5 - D.r5 : 0;
-  function cls(x) { return x >= 0 ? "tagOk" : "tagNo"; }
-  function sgn(x) { return (x >= 0 ? "+" : "") + x.toFixed(1); }
-  H.push('<p style="margin:8px 0 0;font-size:13px">形态≥2 带来的增量：强共振 − 仅交集 → 排四 <b class="' + cls(dAB4) + '">' + sgn(dAB4) +
-    'pp</b>　排五 <b class="' + cls(dAB5) + '">' + sgn(dAB5) + 'pp</b></p>');
-  H.push('<p style="margin:4px 0 0;font-size:13px">强度差：强共振 − 弱共振 → 排四 <b class="' + cls(dA14) + '">' + sgn(dA14) +
-    'pp</b>　排五 <b class="' + cls(dA15) + '">' + sgn(dA15) + 'pp</b></p>');
-  H.push('<p style="margin:4px 0 0;font-size:13px">相对基准：强共振 − 两者都没有 → 排四 <b class="' + cls(dAD4) + '">' + sgn(dAD4) +
-    'pp</b>　排五 <b class="' + cls(dAD5) + '">' + sgn(dAD5) + 'pp</b></p>');
-  H.push('<p class="dim" style="margin:6px 0 0">形态判定：①对子 ②极值跨度 ③满九互补 ④单边连走 3 期，任一触发即算触发；' +
-    '“≥2 个”指当期同时触发两个以上形态。单套 Top5 固定 5 注/期，中 +90、未中 −5。</p>');
-  return H.join("");
-}
-
-/* ---- 交集质量 × 分年稳定性 × 置换检验（离线预算，静态渲染） ---- */
 function qHTML() {
   var Q = QSTAT;
   if (!Q) return '<p class="hint">离线统计未内置（需运行 scripts/qstat_build.js 生成）</p>';
@@ -1192,6 +1085,73 @@ function qHTML() {
 function p1(x) { return x.toFixed(1) + "%"; }
 function sn(x) { return (x >= 0 ? "+" : "") + x; }
 
+/* ---- 强化试验卡：十位交集=2 且一奇一偶（离线静态数据，与上方撞号统计完全分开） ---- */
+function rstatHTML() {
+  var R = (typeof RSTAT !== 'undefined') ? RSTAT : null;
+  if (!R) return '<p class="hint">离线统计未内置（需运行 scripts/make_rstat.js 生成）</p>';
+  function f2(x) { return (Math.round(x * 100) / 100).toFixed(2); }
+  function cls(x) { return x >= 0 ? 'tagOk' : 'tagNo'; }
+  var H = [];
+  H.push('<p class="hint">这张卡是<b>额外试验规则</b>，口径与上方“撞号信号”完全不同：上方看的是两套 Top5 原组合中不中；' +
+    '这里看的是<b>十位押这 2 个数字</b>中不中，单独统计、不混算。规则：两套系统在<b>十位</b>拆出来的数字集合里恰好有 2 个共同数字，' +
+    '且这两个数字<b>一奇一偶</b>（如 2 与 7），就把它们当作当期的十位候选，押 2 注。</p>');
+
+  /* 当期状态 */
+  var cur = null;
+  try {
+    if (typeof CURSETS !== 'undefined' && CURSETS) cur = CURSETS;
+  } catch (e) { cur = null; }
+  if (cur && cur.IS) {
+    var IS = cur.IS, ok = IS.length === 2 && IS.filter(function (v) { return v % 2 === 1; }).length === 1;
+    H.push('<div style="border-left:3px solid ' + (ok ? '#4ade80' : '#8b9bb4') + ';padding:8px 10px;margin:6px 0 10px;background:rgba(255,255,255,.04)">' +
+      '<b>当期状态：' + (ok ? '触发' : '不触发') + '</b>' +
+      '<div class="dim" style="font-size:12.5px;margin-top:3px">十位交集 ' + (IS.length ? IS.join(' ') : '无') +
+      '（' + IS.length + ' 个）' + (ok ? ' → 押 ' + IS.join('、') : ' → 本次不下注') +
+      (IS.length === 2 && !ok ? '（同奇偶，不进本规则）' : '') + '</div></div>');
+  }
+
+  var A = R.all, B = R.base, C = R.sameParity;
+  H.push('<table class="sigT"><tr><th>分组</th><th>触发期数</th><th>命中</th><th>命中率</th>' +
+    '<th>随机期望</th><th>lift</th><th>z</th><th>ROI</th></tr>');
+  H.push('<tr><td><b>本规则触发</b><div class="dim" style="font-size:11.5px">十位交集=2 且一奇一偶</div></td>' +
+    '<td class="n">' + A.n + '</td><td class="n">' + A.h + '</td>' +
+    '<td class="n"><b class="' + cls(A.rate - R.breakEven) + '">' + f2(A.rate) + '%</b></td>' +
+    '<td class="n dim">20.00%</td><td class="n"><b>' + f2(A.lift) + '</b></td><td class="n">' + f2(A.z) + '</td>' +
+    '<td class="n"><b class="' + cls(A.roi) + '">' + (A.roi >= 0 ? '+' : '') + f2(A.roi) + '%</b></td></tr>');
+  H.push('<tr><td>同层对照：交集=2 但同奇偶<div class="dim" style="font-size:11.5px">同样押 2 个数字</div></td>' +
+    '<td class="n">' + C.n + '</td><td class="n">' + C.h + '</td><td class="n">' + f2(C.rate) + '%</td>' +
+    '<td class="n dim">20.00%</td><td class="n">' + f2(C.lift) + '</td><td class="n">' + f2(C.z) + '</td>' +
+    '<td class="n ' + cls(C.rate * R.odds - 2) + '">' + f2((C.rate * R.odds / 100 - 2) / 2 * 100) + '%</td></tr>');
+  H.push('<tr><td>基准：十位交集=2（不分奇偶）</td><td class="n">' + B.n + '</td><td class="n">' + B.h + '</td>' +
+    '<td class="n">' + f2(B.rate) + '%</td><td class="n dim">20.00%</td><td class="n">' + f2(B.lift) + '</td>' +
+    '<td class="n">' + f2(B.z) + '</td><td class="n">' + f2(B.roi) + '%</td></tr>');
+  H.push('</table>');
+  H.push('<p class="dim" style="margin:6px 0 0">赔率按 1:' + R.odds + ' 计，押 2 注的保本命中率 = ' + f2(R.breakEven) +
+    '%；本规则实测 ' + f2(A.rate) + '%。近三年（2024 起）' + R.recent3.h + '/' + R.recent3.n + ' = ' + f2(R.recent3.rate) + '%。</p>');
+
+  /* 逐年 */
+  H.push('<p style="margin:12px 0 4px;font-size:13px"><b>逐年</b>——绿色表示当年命中率高于保本线</p>');
+  H.push('<table class="sigT"><tr><th>年份</th><th>触发</th><th>命中</th><th>命中率</th><th>lift</th></tr>');
+  R.years.forEach(function (y) {
+    H.push('<tr><td>' + y.y + '</td><td class="n">' + y.n + '</td><td class="n">' + y.h + '</td>' +
+      '<td class="n"><b class="' + cls(y.rate - R.breakEven) + '">' + f2(y.rate) + '%</b></td><td class="n">' + f2(y.lift) + '</td></tr>');
+  });
+  H.push('</table>');
+
+  /* 最近 30 次触发 */
+  H.push('<p style="margin:12px 0 4px;font-size:13px"><b>最近 30 次触发</b>——押的两个数字 vs 实际十位</p>');
+  H.push('<table class="sigT"><tr><th>期号</th><th>日期</th><th>押的十位</th><th>实际十位</th><th>结果</th></tr>');
+  (R.last30 || []).forEach(function (p) {
+    H.push('<tr><td class="mono">' + p.iss + '</td><td class="dim">' + p.date + '</td>' +
+      '<td class="mono">' + p.I.join(' ') + '</td><td class="mono">' + p.as + '</td>' +
+      '<td class="' + (p.hit ? 'tagOk' : 'dim') + '">' + (p.hit ? '中' : '未中') + '</td></tr>');
+  });
+  H.push('</table>');
+  H.push('<p class="dim" style="margin:8px 0 0"><b>风险提示：</b>这条规则是从 30 多条候选里挑出来的，带选择性偏差；' +
+    '严格做多重比较校正后只是擦线过关。合理用法是小注跟踪，先看 200 次触发的实际命中是否还在 23% 以上，别当成稳定盈利。</p>');
+  return H.join('');
+}
+
 /* ---- 卡片一：当期两套 Top5 与拆解 ---- */
 function curCardHTML() {
   var p4 = p4Top5(DATA.map(function (r) { return r.n.slice(0, 4); }));
@@ -1221,6 +1181,7 @@ function curCardHTML() {
   H.push('<tr><td>共同数字</td><td class="dim">—</td><td class="mono">' + setTxt(IW) +
     '</td><td class="mono">' + setTxt(IS) + '</td></tr></table>');
   H.push('<p class="' + cls + '" style="margin:6px 0 0;font-size:14px">信号判定：' + sig + '</p>');
+  try { CURSETS = { W4: W4, S4: S4, W5: W5, S5: S5, IW: IW, IS: IS }; } catch (e) { }
   H.push('<p class="dim" style="margin:6px 0 0">命中只看两套 Top5 自己的 5 组原组合，不把共同数字拼成新注。</p></div>');
   return H.join("");
 }
@@ -1260,7 +1221,7 @@ function sigListHTML(rows, all) {
   var show = all ? rows : rows.slice(Math.max(0, rows.length - 20));
   var H = [];
   H.push('<table class="sigT"><tr><th>期号</th><th>开奖日期</th><th>实际万十</th>' +
-    '<th>排四 万/十</th><th>排五 万/十</th><th>共同数字</th><th>形态</th><th>排四Top5</th><th>排五Top5</th></tr>');
+    '<th>排四 万/十</th><th>排五 万/十</th><th>共同数字</th><th>排四Top5</th><th>排五Top5</th></tr>');
   show.slice().reverse().forEach(function (r) {
     var both = r.IW.length && r.IS.length;
     H.push('<tr><td class="mono">' + r.iss + '</td><td class="dim">' + r.date + '</td>' +
@@ -1270,7 +1231,6 @@ function sigListHTML(rows, all) {
       '<td class="mono">' + (r.IW.length || r.IS.length
         ? '万' + r.IW.length + '·十' + r.IS.length + (both ? ' <span class="tagOk">双</span>' : ' <span class="dim">单</span>')
         : '<span class="dim">无</span>') + '</td>' +
-      '<td class="mono">' + (r.trig && r.trig.hit ? r.trig.ids.join("") : '<span class="dim">—</span>') + '</td>' +
       '<td class="' + (r.hit4 ? "tagOk" : "dim") + '">' + (r.hit4 ? "中" : "—") + '</td>' +
       '<td class="' + (r.hit5 ? "tagOk" : "dim") + '">' + (r.hit5 ? "中" : "—") + '</td></tr>');
   });
@@ -1280,11 +1240,10 @@ function sigListHTML(rows, all) {
 }
 
 function runSig(k) {
-  var tb = document.getElementById("sigTb"), lb = document.getElementById("sigLb"), xb = document.getElementById("xsTb");
+  var tb = document.getElementById("sigTb"), lb = document.getElementById("sigLb");
   if (!tb || !lb) return;
   tb.innerHTML = '<p class="hint">正在前向推演 ' + k + ' 期…</p>';
   lb.innerHTML = '';
-  if (xb) xb.innerHTML = '<p class="hint">正在前向推演 ' + k + ' 期…</p>';
   var btns = document.querySelectorAll(".sigWin button");
   for (var i = 0; i < btns.length; i++) {
     btns[i].className = "v2btn" + (btns[i].getAttribute("data-k") === String(k) ? " on" : "");
@@ -1293,7 +1252,6 @@ function runSig(k) {
     try {
       var rows = sigCalc(k);
       tb.innerHTML = statTableHTML(rows);
-      if (xb) xb.innerHTML = xsHTML(rows);
       lb.innerHTML = '<button class="v2btn" id="btnMore">展开全部 ' + rows.length + ' 期</button>' +
         '<div id="sigRows">' + sigListHTML(rows, false) + '</div>';
       var bm = document.getElementById("btnMore"), on = false;
@@ -1328,12 +1286,7 @@ function render() {
     '<div class="sigWin v2win"><button class="v2btn on" data-k="30">近30期</button>' +
     '<button class="v2btn" data-k="60">近60期</button><button class="v2btn" data-k="90">近90期</button>' +
     '<button class="v2btn" data-k="180">近180期</button></div><div id="sigTb"></div></div>');
-  H.push('<div class="card"><h2>③ 经典形态触发 × 双位交集（交叉验证）</h2>' +
-    '<p class="hint">把「排五四大经典形态触发」叠到交集信号上：形态任一触发即算触发，不用四个同时成立；' +
-    '并按触发个数分「强共振 ≥2 个」与「弱共振 1 个」两档，看两套 Top5 的原组合在真共振时是否更准。</p>' +
-    '<div class="sigWin v2win"><button class="v2btn on" data-k="30">近30期</button>' +
-    '<button class="v2btn" data-k="60">近60期</button><button class="v2btn" data-k="90">近90期</button>' +
-    '<button class="v2btn" data-k="180">近180期</button></div><div id="xsTb"></div></div>');
+  H.push('<div class="card"><h2>③ 强化试验卡：十位交集=2 且一奇一偶</h2>' + rstatHTML() + '</div>');
   H.push('<div class="card"><h2>④ 交集质量 × 分年稳定性 × 置换检验</h2>' +
     '<p class="hint">把“有交集”拆开看：交集有多窄（k1×k4 注）、撞在两套系统的第几名；再拉到全量 7408 期逐年推演，最后用置换检验判断差值是不是噪声。</p>' +
     '<div id="qTb">' + qHTML() + '</div></div>');
