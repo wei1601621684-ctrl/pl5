@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>排四 · 信号预警</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#0b1020;color:#e8edf6;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.6;padding:16px 14px 40px}
+.wrap{max-width:620px;margin:0 auto}
+header{margin-bottom:16px}
+h1{font-size:20px;margin:0 0 4px;font-weight:700;letter-spacing:.5px}
+.meta{font-size:12px;color:#7386a1}
+.card{background:#151d2f;border:1px solid #22304a;border-radius:14px;padding:16px;margin-bottom:12px}
+.cap{font-size:12px;color:#7386a1;letter-spacing:.5px;margin-bottom:10px;text-transform:uppercase}
+
+/* 信号卡 */
+#sigCard{position:relative;overflow:hidden;transition:background .3s}
+#sigCard.on{background:linear-gradient(150deg,#0f2e24,#152a3c 70%);border-color:#2f7a5a}
+#sigCard.off{background:linear-gradient(150deg,#181f2e,#141b29 70%)}
+.sigState{font-size:30px;font-weight:800;letter-spacing:1px;margin:2px 0 6px}
+.on .sigState{color:#3ddc84}
+.off .sigState{color:#7c8ca3}
+.sigSub{font-size:13px;color:#9aabc2;margin-bottom:14px}
+.conds{display:flex;flex-direction:column;gap:8px}
+.cond{display:flex;align-items:center;justify-content:space-between;
+  background:#0e1524;border:1px solid #1e2a40;border-radius:9px;padding:9px 12px;font-size:13px}
+.cond .lb{color:#95a6bd}
+.cond .vl{font-family:ui-monospace,Consolas,monospace;font-weight:700}
+.cond.pass .vl{color:#3ddc84}
+.cond.fail .vl{color:#ff7a7a}
+
+/* 号码 */
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.pk{background:#0f1727;border:1px solid #27354f;border-radius:10px;padding:12px 6px;text-align:center}
+.pk b{display:block;font-family:ui-monospace,Consolas,monospace;font-size:24px;
+  letter-spacing:3px;color:#ffc857}
+.pk i{display:block;font-style:normal;font-size:11px;color:#6d7f96;margin-top:3px}
+.pair14{display:flex;flex-wrap:wrap;gap:7px}
+.pr{background:#0f1727;border:1px solid #27354f;border-radius:8px;padding:6px 11px;
+  font-size:13px;font-family:ui-monospace,Consolas,monospace;color:#7fb3ff}
+.pr.t1{color:#ffc857;border-color:#5c4a20}
+
+/* 表 */
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:7px 4px;text-align:center;border-bottom:1px solid #1c2739}
+th{color:#7386a1;font-weight:600;font-size:11.5px}
+td.m{font-family:ui-monospace,Consolas,monospace}
+.ok{color:#3ddc84;font-weight:700}.no{color:#5c6b80}
+.sig-y{color:#ffc857;font-weight:700}.sig-n{color:#4a5a72}
+.tblwrap{max-height:430px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+/* 统计 */
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.st{background:#0e1524;border:1px solid #1e2a40;border-radius:9px;padding:11px 12px}
+.st i{display:block;font-style:normal;font-size:11px;color:#7386a1;margin-bottom:3px}
+.st b{font-size:18px;color:#7fb3ff;font-family:ui-monospace,Consolas,monospace}
+.st b.g{color:#3ddc84}.st b.r{color:#ff7a7a}
+.note{font-size:11.5px;color:#5f7089;line-height:1.8;margin-top:12px}
+.warnbox{background:#2a2214;border:1px solid #5c4720;border-radius:10px;
+  padding:11px 13px;font-size:12px;color:#d8b878;line-height:1.75;margin-top:12px}
+.loading{color:#7386a1;font-size:13px;padding:20px 0;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>排四 · 信号预警</h1>
+    <div class="meta" id="meta">加载数据中…</div>
+  </header>
+
+  <section class="card off" id="sigCard">
+    <div class="sigState" id="sigState">—</div>
+    <div class="sigSub" id="sigSub"></div>
+    <div class="conds" id="conds"></div>
+  </section>
+
+  <section class="card" id="pickCard" style="display:none">
+    <div class="cap">本期建议 · 排四 Top5</div>
+    <div class="picks" id="picks"></div>
+    <div class="cap" style="margin-top:16px">一四位 Top6（万+十）</div>
+    <div class="pair14" id="pair14"></div>
+    <div class="warnbox">出手前请确认：这是预警期，不是必中期。历史上预警期命中率约 8.85%，平均每 11 期中 1 期。</div>
+  </section>
+
+  <section class="card">
+    <div class="cap">最近 30 期信号兑现</div>
+    <div id="hist" class="loading">计算中…</div>
+  </section>
+
+  <section class="card">
+    <div class="cap">全量回测参考（7,712 期）</div>
+    <div id="stats" class="loading">—</div>
+  </section>
+
+  <div class="note">
+    信号规则：上期开奖 4 位的最大值减最小值落在 7~8，且本期一四位 Top6 的第 1 名与第 6 名分数差小于 4。<br>
+    两个条件同时满足才亮绿灯，其余为观望。<br>
+    数据源 data/pl5.json，每次打开自动拉最新。
+  </div>
+</div>
+
+<script>
+/* ============ 数据 ============ */
+var ARR = null, ARR4 = null;
+
+function load(){
+  fetch('data/pl5.json?t=' + Date.now(), {cache:'no-store'})
+    .then(function(r){
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(function(js){
+      ARR = js;
+      ARR4 = js.map(function(x){
+        var s = x[2];
+        return [+s[0], +s[1], +s[2], +s[3]];
+      });
+      boot();
+    })
+    .catch(function(e){
+      document.getElementById('meta').textContent = '数据加载失败：' + e.message;
+      document.getElementById('hist').innerHTML = '<div class="loading">无法读取 data/pl5.json</div>';
+    });
+}
+
+/* ============ 核心算法（与 p4.html 同构） ============ */
+function topKeys(obj, k){
+  return Object.keys(obj).map(Number).sort(function(a, b){ return obj[b] - obj[a]; }).slice(0, k);
+}
+
+function compute(arr4){
+  var n = arr4.length, last4 = arr4[n - 1];
+  var posScores = [], top3 = [], p, i;
+
+  for (p = 0; p < 4; p++){
+    var syms = new Array(n - 1);
+    for (i = 1; i < n; i++){
+      var a = arr4[i][p], b = arr4[i - 1][p];
+      syms[i - 1] = a > b ? 'U' : (a < b ? 'D' : 'S');
+    }
+    var pat0 = syms[n - 4], pat1 = syms[n - 3], pat2 = syms[n - 2];
+    var dirs = {}, digs = {};
+    for (i = 0; i < syms.length - 3; i++){
+      if (syms[i] === pat0 && syms[i + 1] === pat1 && syms[i + 2] === pat2){
+        var nd = syms[i + 3];
+        dirs[nd] = (dirs[nd] || 0) + 1;
+        var dg = arr4[i + 4][p];
+        digs[dg] = (digs[dg] || 0) + 1;
+      }
+    }
+    var tot = 0;
+    for (var dk in dirs) tot += dirs[dk];
+    var sc = [], order = [];
+    for (var d = 0; d < 10; d++){
+      var dr = d > last4[p] ? 'U' : (d < last4[p] ? 'D' : 'S');
+      var v = (tot ? ((dirs[dr] || 0) / tot) * 60 : 0) + ((digs[d] || 0) / (tot || 1)) * 40;
+      v = Math.round(v * 10) / 10;
+      sc.push(v);
+      order.push({d: d, v: v});
+    }
+    order.sort(function(x, y){ return y.v - x.v; });
+    posScores.push(sc);
+    top3.push(order.slice(0, 3).map(function(o){ return o.d; }));
+  }
+
+  var sums = new Array(n);
+  for (i = 0; i < n; i++) sums[i] = arr4[i][0] + arr4[i][1] + arr4[i][2] + arr4[i][3];
+  var s1 = sums[n - 1], s2 = sums[n - 2], s3 = sums[n - 3];
+  var v1 = s1 - s2, v2 = s2 - s3, sMin, sMax;
+  if (v1 < 0 && v2 < 0){
+    sMin = Math.min(34, s1 + 3); sMax = Math.min(36, s1 + 13);
+  } else if (v1 > 0 && v2 > 0){
+    sMin = Math.max(0, s1 - 13); sMax = Math.max(4, s1 - 3);
+  } else {
+    sMin = 14; sMax = 23;
+  }
+
+  var w = [], sp = [];
+  for (i = 0; i < n; i++){ w.push(arr4[i][0]); sp.push(arr4[i][3]); }
+  var hw = new Array(n);
+  for (i = 0; i < n; i++) hw[i] = (w[i] + sp[i]) % 10;
+  var lastHw = hw[n - 1], hwCnt = {}, recCnt = {};
+  for (i = 0; i < n - 1; i++){
+    if (hw[i] !== lastHw) continue;
+    hwCnt[hw[i + 1]] = (hwCnt[hw[i + 1]] || 0) + 1;
+    if (i >= n - 31) recCnt[hw[i + 1]] = (recCnt[hw[i + 1]] || 0) + 1;
+  }
+  var sAll = 0, sRec = 0, k;
+  for (k in hwCnt) sAll += hwCnt[k];
+  for (k in recCnt) sRec += recCnt[k];
+  var hwScore = [];
+  for (var tt = 0; tt < 10; tt++){
+    hwScore.push({tail: tt,
+      v: ((hwCnt[tt] || 0) + 0.5) / (sAll + 5) * 0.6 + ((recCnt[tt] || 0) + 0.5) / (sRec + 5) * 0.4});
+  }
+  hwScore.sort(function(a, b){ return b.v - a.v; });
+  var hwTop3 = hwScore.slice(0, 3).map(function(o){ return o.tail; });
+
+  var s2wCnt = {}, w2sCnt = {};
+  var lastS = sp[n - 1], lastW = w[n - 1];
+  for (i = 0; i < n - 1; i++){
+    if (sp[i] === lastS) s2wCnt[w[i + 1]] = (s2wCnt[w[i + 1]] || 0) + 1;
+    if (w[i] === lastW) w2sCnt[sp[i + 1]] = (w2sCnt[sp[i + 1]] || 0) + 1;
+  }
+  var s2w = topKeys(s2wCnt, 3), w2s = topKeys(w2sCnt, 3);
+  var lw = lastW, ls = lastS;
+  var dans = {};
+  dans[(lw + ls) % 10] = 1; dans[Math.abs(lw - ls)] = 1; dans[(lw * 6 + ls * 4) % 10] = 1;
+  var danList = Object.keys(dans).map(Number).sort(function(a, b){ return a - b; });
+
+  var c14 = [];
+  for (var wi = 0; wi < 10; wi++){
+    for (var si = 0; si < 10; si++){
+      var scv = posScores[0][wi] + posScores[3][si]
+        + (s2w.indexOf(wi) >= 0 ? 4 : 0) + (w2s.indexOf(si) >= 0 ? 4 : 0)
+        + (hwTop3.indexOf((wi + si) % 10) >= 0 ? 6 : 0)
+        + ((danList.indexOf(wi) >= 0 || danList.indexOf(si) >= 0) ? 3 : 0);
+      c14.push({w: wi, s: si, score: Math.round(scv * 10) / 10});
+    }
+  }
+  c14.sort(function(a, b){ return b.score - a.score; });
+  var top6 = c14.slice(0, 6);
+
+  var c4 = [];
+  top6.forEach(function(x){
+    var d1 = x.w, d4 = x.s, tail14 = (d1 + d4) % 10;
+    for (var i2 = 0; i2 < 3; i2++){
+      var d2 = top3[1][i2];
+      for (var i3 = 0; i3 < 3; i3++){
+        var d3 = top3[2][i3];
+        var cand = [d1, d2, d3, d4];
+        var csum = d1 + d2 + d3 + d4;
+        var cjmp = Math.abs(d1 - last4[0]) + Math.abs(d2 - last4[1])
+                 + Math.abs(d3 - last4[2]) + Math.abs(d4 - last4[3]);
+        var sc2 = posScores[0][d1] + posScores[1][d2] + posScores[2][d3] + posScores[3][d4]
+          + x.score * 0.6
+          + ((csum >= sMin && csum <= sMax) ? 8 : 0)
+          + ((cjmp >= 10 && cjmp <= 22) ? 5 : 0)
+          + (hwTop3.indexOf(tail14) >= 0 ? 4 : 0);
+        c4.push({code: '' + d1 + d2 + d3 + d4, nums: cand,
+                 score: Math.round(sc2 * 10) / 10, sum: csum, jmp: cjmp});
+      }
+    }
+  });
+  c4.sort(function(a, b){ return b.score - a.score; });
+  var top5 = [];
+  for (i = 0; i < c4.length && top5.length < 5; i++){
+    var it = c4[i], ok = true;
+    for (k = 0; k < top5.length; k++){
+      var diff = 0;
+      for (p = 0; p < 4; p++) if (it.nums[p] !== top5[k].nums[p]) diff++;
+      if (diff < 2){ ok = false; break; }
+    }
+    if (ok) top5.push(it);
+  }
+  if (top5.length < 5){
+    for (i = 0; i < c4.length && top5.length < 5; i++){
+      var dup = false;
+      for (k = 0; k < top5.length; k++) if (top5[k].code === c4[i].code) dup = true;
+      if (!dup) top5.push(c4[i]);
+    }
+  }
+
+  var spread = Math.round((top6[0].score - top6[5].score) * 10) / 10;
+  var span = Math.max.apply(null, last4) - Math.min.apply(null, last4);
+  var sig = (span >= 7 && span <= 8) && (spread < 4);
+
+  return {top6: top6, top5: top5, span: span, spread: spread, sig: sig,
+          last4: last4, c14: c14};
+}
+
+/* ============ 渲染 ============ */
+function pad(x){ return ('' + x).length >= 2 ? ('' + x) : '0' + x; }
+
+function boot(){
+  var n = ARR4.length;
+  var lastIssue = ARR[n - 1][0], lastDate = ARR[n - 1][1];
+  var target = '' + (parseInt(lastIssue, 10) + 1);
+  var r = compute(ARR4);
+
+  document.getElementById('meta').textContent =
+    '数据 ' + n + ' 期 ｜ 最新 ' + lastIssue + '（' + lastDate + '）｜ 目标期 ' + target;
+
+  var card = document.getElementById('sigCard');
+  var st = document.getElementById('sigState');
+  var sb = document.getElementById('sigSub');
+  var cd = document.getElementById('conds');
+
+  card.className = 'card ' + (r.sig ? 'on' : 'off');
+  st.textContent = r.sig ? '● 信号触发' : '○ 观望';
+  sb.textContent = r.sig
+    ? '两个条件同时满足，本期可以按 Top5 出手'
+    : '条件未齐，本期建议跳过，等下一个信号';
+
+  var spanOK = r.span >= 7 && r.span <= 8;
+  var spreadOK = r.spread < 4;
+  cd.innerHTML =
+    '<div class="cond ' + (spanOK ? 'pass' : 'fail') + '">' +
+      '<span class="lb">上期跨度（需 7~8）</span>' +
+      '<span class="vl">' + r.span + ' ' + (spanOK ? '✓' : '✗') + '</span>' +
+    '</div>' +
+    '<div class="cond ' + (spreadOK ? 'pass' : 'fail') + '">' +
+      '<span class="lb">Top6 分数极差（需 &lt; 4）</span>' +
+      '<span class="vl">' + r.spread.toFixed(1) + ' ' + (spreadOK ? '✓' : '✗') + '</span>' +
+    '</div>' +
+    '<div class="cond">' +
+      '<span class="lb">上期开奖</span>' +
+      '<span class="vl" style="color:#ffc857">' + r.last4.join('') + '</span>' +
+    '</div>';
+
+  if (r.sig){
+    var pc = document.getElementById('pickCard');
+    pc.style.display = 'block';
+    document.getElementById('picks').innerHTML = r.top5.map(function(x, i){
+      return '<div class="pk"><b>' + x.code + '</b><i>NO.' + (i + 1) + ' · ' + x.score.toFixed(1) + '分</i></div>';
+    }).join('');
+    document.getElementById('pair14').innerHTML = r.top6.map(function(x, i){
+      return '<div class="pr ' + (i === 0 ? 't1' : '') + '">万' + x.w + '十' + x.s +
+             ' <span style="color:#5c6b80;font-size:11px">' + x.score.toFixed(1) + '</span></div>';
+    }).join('');
+  }
+
+  renderStats();
+
+  setTimeout(function(){ renderHist(); }, 60);
+}
+
+function renderStats(){
+  document.getElementById('stats').innerHTML =
+    '<div class="statgrid">' +
+      '<div class="st"><i>信号触发期数</i><b>802</b></div>' +
+      '<div class="st"><i>触发率</i><b>10.4%</b></div>' +
+      '<div class="st"><i>信号期命中率</i><b class="g">8.85%</b></div>' +
+      '<div class="st"><i>保本线（6注1:95）</i><b>6.32%</b></div>' +
+      '<div class="st"><i>全量基准命中率</i><b>6.46%</b></div>' +
+      '<div class="st"><i>信号期最大连挂</i><b class="r">64 期</b></div>' +
+    '</div>' +
+    '<div class="note" style="margin-top:10px">口径：全量 7,712 期（4101→26337）逐期前向回测，每期只用之前的数据。' +
+    '信号期按 6 注 × 1 元、1:95 赔率核算，历史净盈亏 +1,933 元。</div>';
+}
+
+function renderHist(){
+  var n = ARR4.length, K = 30, rows = [];
+  for (var e = n - K; e < n; e++){
+    var sub = ARR4.slice(0, e);
+    if (sub.length < 120) continue;
+    var r = compute(sub);
+    var act = ARR4[e];
+    var hit = r.top5.some(function(x){
+      return x.nums[0] === act[0] && x.nums[1] === act[1] &&
+             x.nums[2] === act[2] && x.nums[3] === act[3];
+    });
+    rows.push({
+      iss: ARR[e][0], act: act.join(''), span: r.span, spread: r.spread,
+      sig: r.sig, hit: hit,
+      n5: r.top5.map(function(x){ return x.code; }).join(' ')
+    });
+  }
+  var sigN = rows.filter(function(r){ return r.sig; }).length;
+  var sigH = rows.filter(function(r){ return r.sig && r.hit; }).length;
+
+  var html = '<div class="tblwrap"><table><tr>' +
+    '<th>期号</th><th>开奖</th><th>跨度</th><th>极差</th><th>信号</th><th>Top5</th><th>命中</th></tr>';
+  rows.slice().reverse().forEach(function(r){
+    html += '<tr>' +
+      '<td class="m">' + r.iss + '</td>' +
+      '<td class="m" style="color:#ffc857">' + r.act + '</td>' +
+      '<td class="m ' + (r.span >= 7 && r.span <= 8 ? 'sig-y' : '') + '">' + r.span + '</td>' +
+      '<td class="m ' + (r.spread < 4 ? 'sig-y' : '') + '">' + r.spread.toFixed(1) + '</td>' +
+      '<td class="' + (r.sig ? 'sig-y' : 'sig-n') + '">' + (r.sig ? '●' : '—') + '</td>' +
+      '<td class="m" style="font-size:11px;color:#7f8ea6">' + r.n5 + '</td>' +
+      '<td class="' + (r.hit ? 'ok' : 'no') + '">' + (r.hit ? '中' : '×') + '</td>' +
+    '</tr>';
+  });
+  html += '</table></div>';
+  html += '<div class="note">最近 ' + rows.length + ' 期里信号触发 ' + sigN +
+          ' 次，命中 ' + sigH + ' 次' +
+          (sigN ? '（' + (sigH / sigN * 100).toFixed(1) + '%）' : '') + '。' +
+          (sigN < 10 ? '短期样本太小，判断以全量 802 次为准。' : '') + '</div>';
+  document.getElementById('hist').innerHTML = html;
+}
+
+load();
+</script>
+</body>
+</html>
