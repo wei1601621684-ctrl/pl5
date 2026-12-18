@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1020">
-<title>排四 · 信号预警</title>
+<title>排四 · 一四位预警</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#0b1020;color:#e8edf6;
@@ -33,25 +33,25 @@ h1{font-size:20px;margin:0 0 4px;font-weight:700;letter-spacing:.5px}
 .cond.pass .vl{color:#3ddc84}
 .cond.fail .vl{color:#ff7a7a}
 
-/* 号码 */
-.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
-.pk{background:#0f1727;border:1px solid #27354f;border-radius:10px;padding:12px 6px;text-align:center}
-.pk b{display:block;font-family:ui-monospace,Consolas,monospace;font-size:24px;
-  letter-spacing:3px;color:#ffc857}
-.pk i{display:block;font-style:normal;font-size:11px;color:#6d7f96;margin-top:3px}
-.pair14{display:flex;flex-wrap:wrap;gap:7px}
-.pr{background:#0f1727;border:1px solid #27354f;border-radius:8px;padding:6px 11px;
-  font-size:13px;font-family:ui-monospace,Consolas,monospace;color:#7fb3ff}
-.pr.t1{color:#ffc857;border-color:#5c4a20}
+/* 六注 */
+.p14grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.pk14{background:#0f1727;border:1px solid #27354f;border-radius:10px;padding:12px 4px;text-align:center}
+.pk14 b{display:block;font-family:ui-monospace,Consolas,monospace;font-size:28px;
+  letter-spacing:2px;color:#ffc857;line-height:1.15}
+.pk14 i{display:block;font-style:normal;font-size:10.5px;color:#6d7f96;margin-top:4px}
+.pk14.top1{border-color:#5c4a20;background:#141a26}
 
 /* 表 */
 table{width:100%;border-collapse:collapse;font-size:12.5px}
-th,td{padding:7px 4px;text-align:center;border-bottom:1px solid #1c2739}
+th,td{padding:7px 3px;text-align:center;border-bottom:1px solid #1c2739;vertical-align:middle}
 th{color:#7386a1;font-weight:600;font-size:11.5px}
 td.m{font-family:ui-monospace,Consolas,monospace}
+td.sub{font-size:10px;color:#5f7089;line-height:1.35}
 .ok{color:#3ddc84;font-weight:700}.no{color:#5c6b80}
 .sig-y{color:#ffc857;font-weight:700}.sig-n{color:#4a5a72}
-.tblwrap{max-height:430px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.t6{font-family:ui-monospace,Consolas,monospace;font-size:10.5px;color:#7f8ea6;line-height:1.6}
+.t6 span.hitno{color:#3ddc84;font-weight:800;background:#10301f;border-radius:3px;padding:0 2px}
+.tblwrap{max-height:440px;overflow-y:auto;-webkit-overflow-scrolling:touch}
 
 /* 统计 */
 .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -68,7 +68,7 @@ td.m{font-family:ui-monospace,Consolas,monospace}
 <body>
 <div class="wrap">
   <header>
-    <h1>排四 · 信号预警</h1>
+    <h1>排四 · 一四位预警</h1>
     <div class="meta" id="meta">加载数据中…</div>
   </header>
 
@@ -79,26 +79,24 @@ td.m{font-family:ui-monospace,Consolas,monospace}
   </section>
 
   <section class="card" id="pickCard" style="display:none">
-    <div class="cap">本期建议 · 排四 Top5</div>
-    <div class="picks" id="picks"></div>
-    <div class="cap" style="margin-top:16px">一四位 Top6（万+十）</div>
-    <div class="pair14" id="pair14"></div>
-    <div class="warnbox">出手前请确认：这是预警期，不是必中期。历史上预警期命中率约 8.85%，平均每 11 期中 1 期。</div>
+    <div class="cap">本期 · 一四位 Top6 六注（万位＋十位 拼成两位数）</div>
+    <div class="p14grid" id="p14grid"></div>
+    <div class="warnbox">这是预警期，不是必中期。全量 802 次信号期命中率 8.85%，保本线 6.32%，平均约 11 期才中 1 次，历史最长连挂过 64 期。</div>
   </section>
 
   <section class="card">
-    <div class="cap">最近 30 期信号兑现</div>
+    <div class="cap">最近 30 期 · 一四位兑现</div>
     <div id="hist" class="loading">计算中…</div>
   </section>
 
   <section class="card">
-    <div class="cap">全量回测参考（7,712 期）</div>
+    <div class="cap">全量回测参考（截至 26337，7,712 期）</div>
     <div id="stats" class="loading">—</div>
   </section>
 
   <div class="note">
-    信号规则：上期开奖 4 位的最大值减最小值落在 7~8，且本期一四位 Top6 的第 1 名与第 6 名分数差小于 4。<br>
-    两个条件同时满足才亮绿灯，其余为观望。<br>
+    信号规则：上期开奖 4 位的最大值减最小值（跨度）落在 7~8，且本期一四位 Top6 的第 1 名与第 6 名分数差小于 4。<br>
+    投注口径：万位＋十位组成 6 个两位数，6 注 × 1 元，命中返 95 元，保本命中率 6/95 = 6.32%。<br>
     数据源 data/pl5.json，每次打开自动拉最新。
   </div>
 </div>
@@ -127,14 +125,14 @@ function load(){
     });
 }
 
-/* ============ 核心算法（与 p4.html 同构） ============ */
+/* ============ 一四位算法（与 p4.html 同构） ============ */
 function topKeys(obj, k){
   return Object.keys(obj).map(Number).sort(function(a, b){ return obj[b] - obj[a]; }).slice(0, k);
 }
 
 function compute(arr4){
   var n = arr4.length, last4 = arr4[n - 1];
-  var posScores = [], top3 = [], p, i;
+  var posScores = [], p, i;
 
   for (p = 0; p < 4; p++){
     var syms = new Array(n - 1);
@@ -154,29 +152,14 @@ function compute(arr4){
     }
     var tot = 0;
     for (var dk in dirs) tot += dirs[dk];
-    var sc = [], order = [];
+    var sc = [];
     for (var d = 0; d < 10; d++){
       var dr = d > last4[p] ? 'U' : (d < last4[p] ? 'D' : 'S');
       var v = (tot ? ((dirs[dr] || 0) / tot) * 60 : 0) + ((digs[d] || 0) / (tot || 1)) * 40;
       v = Math.round(v * 10) / 10;
       sc.push(v);
-      order.push({d: d, v: v});
     }
-    order.sort(function(x, y){ return y.v - x.v; });
     posScores.push(sc);
-    top3.push(order.slice(0, 3).map(function(o){ return o.d; }));
-  }
-
-  var sums = new Array(n);
-  for (i = 0; i < n; i++) sums[i] = arr4[i][0] + arr4[i][1] + arr4[i][2] + arr4[i][3];
-  var s1 = sums[n - 1], s2 = sums[n - 2], s3 = sums[n - 3];
-  var v1 = s1 - s2, v2 = s2 - s3, sMin, sMax;
-  if (v1 < 0 && v2 < 0){
-    sMin = Math.min(34, s1 + 3); sMax = Math.min(36, s1 + 13);
-  } else if (v1 > 0 && v2 > 0){
-    sMin = Math.max(0, s1 - 13); sMax = Math.max(4, s1 - 3);
-  } else {
-    sMin = 14; sMax = 23;
   }
 
   var w = [], sp = [];
@@ -225,56 +208,15 @@ function compute(arr4){
   c14.sort(function(a, b){ return b.score - a.score; });
   var top6 = c14.slice(0, 6);
 
-  var c4 = [];
-  top6.forEach(function(x){
-    var d1 = x.w, d4 = x.s, tail14 = (d1 + d4) % 10;
-    for (var i2 = 0; i2 < 3; i2++){
-      var d2 = top3[1][i2];
-      for (var i3 = 0; i3 < 3; i3++){
-        var d3 = top3[2][i3];
-        var cand = [d1, d2, d3, d4];
-        var csum = d1 + d2 + d3 + d4;
-        var cjmp = Math.abs(d1 - last4[0]) + Math.abs(d2 - last4[1])
-                 + Math.abs(d3 - last4[2]) + Math.abs(d4 - last4[3]);
-        var sc2 = posScores[0][d1] + posScores[1][d2] + posScores[2][d3] + posScores[3][d4]
-          + x.score * 0.6
-          + ((csum >= sMin && csum <= sMax) ? 8 : 0)
-          + ((cjmp >= 10 && cjmp <= 22) ? 5 : 0)
-          + (hwTop3.indexOf(tail14) >= 0 ? 4 : 0);
-        c4.push({code: '' + d1 + d2 + d3 + d4, nums: cand,
-                 score: Math.round(sc2 * 10) / 10, sum: csum, jmp: cjmp});
-      }
-    }
-  });
-  c4.sort(function(a, b){ return b.score - a.score; });
-  var top5 = [];
-  for (i = 0; i < c4.length && top5.length < 5; i++){
-    var it = c4[i], ok = true;
-    for (k = 0; k < top5.length; k++){
-      var diff = 0;
-      for (p = 0; p < 4; p++) if (it.nums[p] !== top5[k].nums[p]) diff++;
-      if (diff < 2){ ok = false; break; }
-    }
-    if (ok) top5.push(it);
-  }
-  if (top5.length < 5){
-    for (i = 0; i < c4.length && top5.length < 5; i++){
-      var dup = false;
-      for (k = 0; k < top5.length; k++) if (top5[k].code === c4[i].code) dup = true;
-      if (!dup) top5.push(c4[i]);
-    }
-  }
-
   var spread = Math.round((top6[0].score - top6[5].score) * 10) / 10;
   var span = Math.max.apply(null, last4) - Math.min.apply(null, last4);
   var sig = (span >= 7 && span <= 8) && (spread < 4);
 
-  return {top6: top6, top5: top5, span: span, spread: spread, sig: sig,
-          last4: last4, c14: c14};
+  return {top6: top6, span: span, spread: spread, sig: sig, last4: last4};
 }
 
 /* ============ 渲染 ============ */
-function pad(x){ return ('' + x).length >= 2 ? ('' + x) : '0' + x; }
+function c2(x){ return '' + x.w + x.s; }
 
 function boot(){
   var n = ARR4.length;
@@ -293,7 +235,7 @@ function boot(){
   card.className = 'card ' + (r.sig ? 'on' : 'off');
   st.textContent = r.sig ? '● 信号触发' : '○ 观望';
   sb.textContent = r.sig
-    ? '两个条件同时满足，本期可以按 Top5 出手'
+    ? '两个条件同时满足，本期一四位 Top6 六注可以出手'
     : '条件未齐，本期建议跳过，等下一个信号';
 
   var spanOK = r.span >= 7 && r.span <= 8;
@@ -313,19 +255,16 @@ function boot(){
     '</div>';
 
   if (r.sig){
-    var pc = document.getElementById('pickCard');
-    pc.style.display = 'block';
-    document.getElementById('picks').innerHTML = r.top5.map(function(x, i){
-      return '<div class="pk"><b>' + x.code + '</b><i>NO.' + (i + 1) + ' · ' + x.score.toFixed(1) + '分</i></div>';
-    }).join('');
-    document.getElementById('pair14').innerHTML = r.top6.map(function(x, i){
-      return '<div class="pr ' + (i === 0 ? 't1' : '') + '">万' + x.w + '十' + x.s +
-             ' <span style="color:#5c6b80;font-size:11px">' + x.score.toFixed(1) + '</span></div>';
+    document.getElementById('pickCard').style.display = 'block';
+    document.getElementById('p14grid').innerHTML = r.top6.map(function(x, i){
+      return '<div class="pk14 ' + (i === 0 ? 'top1' : '') + '">' +
+             '<b>' + c2(x) + '</b>' +
+             '<i>万' + x.w + ' 十' + x.s + ' ｜ ' + x.score.toFixed(1) + '</i>' +
+             '</div>';
     }).join('');
   }
 
   renderStats();
-
   setTimeout(function(){ renderHist(); }, 60);
 }
 
@@ -339,8 +278,8 @@ function renderStats(){
       '<div class="st"><i>全量基准命中率</i><b>6.46%</b></div>' +
       '<div class="st"><i>信号期最大连挂</i><b class="r">64 期</b></div>' +
     '</div>' +
-    '<div class="note" style="margin-top:10px">口径：全量 7,712 期（4101→26337）逐期前向回测，每期只用之前的数据。' +
-    '信号期按 6 注 × 1 元、1:95 赔率核算，历史净盈亏 +1,933 元。</div>';
+    '<div class="note" style="margin-top:10px">口径：7,712 期（4101→26337）逐期前向回测，每期只用之前的数据。' +
+    '信号期 802 次、命中 71 次；按 6 注 × 1 元、1:95 赔付，历史净 +1,933 元。</div>';
 }
 
 function renderHist(){
@@ -350,37 +289,42 @@ function renderHist(){
     if (sub.length < 120) continue;
     var r = compute(sub);
     var act = ARR4[e];
-    var hit = r.top5.some(function(x){
-      return x.nums[0] === act[0] && x.nums[1] === act[1] &&
-             x.nums[2] === act[2] && x.nums[3] === act[3];
-    });
+    var hit = r.top6.some(function(x){ return x.w === act[0] && x.s === act[3]; });
     rows.push({
-      iss: ARR[e][0], act: act.join(''), span: r.span, spread: r.spread,
-      sig: r.sig, hit: hit,
-      n5: r.top5.map(function(x){ return x.code; }).join(' ')
+      iss: ARR[e][0], act: act.join(''), pair: '' + act[0] + act[3],
+      span: r.span, spread: r.spread, sig: r.sig, hit: hit,
+      t6: r.top6.map(c2).join(' '),
+      hitPair: '' + act[0] + act[3]
     });
   }
-  var sigN = rows.filter(function(r){ return r.sig; }).length;
-  var sigH = rows.filter(function(r){ return r.sig && r.hit; }).length;
+  var sigRows = rows.filter(function(r){ return r.sig; });
+  var sigH = sigRows.filter(function(r){ return r.hit; }).length;
+  var nonRows = rows.filter(function(r){ return !r.sig; });
+  var nonH = nonRows.filter(function(r){ return r.hit; }).length;
 
   var html = '<div class="tblwrap"><table><tr>' +
-    '<th>期号</th><th>开奖</th><th>跨度</th><th>极差</th><th>信号</th><th>Top5</th><th>命中</th></tr>';
+    '<th>期号</th><th>开奖</th><th>万十</th><th>信号</th><th>六注</th><th>命中</th></tr>';
   rows.slice().reverse().forEach(function(r){
+    var t6 = r.t6.split(' ').map(function(code){
+      return code === r.hitPair ? '<span class="hitno">' + code + '</span>' : code;
+    }).join(' ');
     html += '<tr>' +
       '<td class="m">' + r.iss + '</td>' +
       '<td class="m" style="color:#ffc857">' + r.act + '</td>' +
-      '<td class="m ' + (r.span >= 7 && r.span <= 8 ? 'sig-y' : '') + '">' + r.span + '</td>' +
-      '<td class="m ' + (r.spread < 4 ? 'sig-y' : '') + '">' + r.spread.toFixed(1) + '</td>' +
-      '<td class="' + (r.sig ? 'sig-y' : 'sig-n') + '">' + (r.sig ? '●' : '—') + '</td>' +
-      '<td class="m" style="font-size:11px;color:#7f8ea6">' + r.n5 + '</td>' +
+      '<td class="m" style="color:#9ab">' + r.pair + '</td>' +
+      '<td><span class="' + (r.sig ? 'sig-y' : 'sig-n') + '">' + (r.sig ? '●' : '—') + '</span>' +
+        '<div class="sub">' + r.span + ' / ' + r.spread.toFixed(1) + '</div></td>' +
+      '<td class="t6">' + t6 + '</td>' +
       '<td class="' + (r.hit ? 'ok' : 'no') + '">' + (r.hit ? '中' : '×') + '</td>' +
     '</tr>';
   });
   html += '</table></div>';
-  html += '<div class="note">最近 ' + rows.length + ' 期里信号触发 ' + sigN +
-          ' 次，命中 ' + sigH + ' 次' +
-          (sigN ? '（' + (sigH / sigN * 100).toFixed(1) + '%）' : '') + '。' +
-          (sigN < 10 ? '短期样本太小，判断以全量 802 次为准。' : '') + '</div>';
+  html += '<div class="note">最近 ' + rows.length + ' 期：<br>' +
+    '信号期 ' + sigRows.length + ' 次，中 ' + sigH + ' 次' +
+    (sigRows.length ? '（' + (sigH / sigRows.length * 100).toFixed(1) + '%）' : '') + '；<br>' +
+    '非信号期 ' + nonRows.length + ' 次，中 ' + nonH + ' 次' +
+    (nonRows.length ? '（' + (nonH / nonRows.length * 100).toFixed(1) + '%）' : '') + '。<br>' +
+    (sigRows.length < 10 ? '短期样本太小，判断以全量 802 次为准。' : '') + '</div>';
   document.getElementById('hist').innerHTML = html;
 }
 
