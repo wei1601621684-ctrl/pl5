@@ -14,6 +14,9 @@ body{margin:0;background:#0b1020;color:#e8edf6;
 header{margin-bottom:16px}
 h1{font-size:20px;margin:0 0 4px;font-weight:700;letter-spacing:.5px}
 .meta{font-size:12px;color:#7386a1}
+.meta b{color:#3ddc84;font-weight:600}
+.meta i{color:#d8b878;font-style:normal}
+#upd{display:inline-block;margin-left:6px;color:#7fb3ff;cursor:pointer;font-size:14px}
 .card{background:#151d2f;border:1px solid #22304a;border-radius:14px;padding:16px;margin-bottom:12px}
 .cap{font-size:12px;color:#7386a1;letter-spacing:.5px;margin-bottom:10px;text-transform:uppercase}
 
@@ -97,27 +100,88 @@ td.sub{font-size:10px;color:#5f7089;line-height:1.35}
   <div class="note">
     信号规则：上期开奖 4 位的最大值减最小值（跨度）落在 7~8，且本期一四位 Top6 的第 1 名与第 6 名分数差小于 4。<br>
     投注口径：万位＋十位组成 6 个两位数，6 注 × 1 元，命中返 95 元，保本命中率 6/95 = 6.32%。<br>
-    数据源 data/pl5.json，每次打开自动拉最新。
+    数据：打开时先读本站 data/pl5.json，再直连体彩官网补最新 30 期，两者自动合并；官网连不上时只用云端数据。
   </div>
 </div>
 
 <script>
 /* ============ 数据 ============ */
-var ARR = null, ARR4 = null;
+var ARR = null, ARR4 = null, SRC = 'cloud';
+var API = 'https://webapi.sporttery.cn/gateway/lottery/getHistoryPageListV1.qry'
+        + '?gameNo=350133&provinceId=0&pageSize=30&isVerify=1&pageNo=1';
+
+function buildArr4(){
+  ARR4 = ARR.map(function(x){
+    var s = x[2];
+    return [+s[0], +s[1], +s[2], +s[3]];
+  });
+}
+
+/* 直连体彩官网，拿最近 30 期；失败返回 null，不阻塞页面 */
+function fetchLive(){
+  return new Promise(function(res){
+    var ctl = null, timer = null;
+    try { ctl = new AbortController(); } catch(e){}
+    timer = setTimeout(function(){
+      try { ctl && ctl.abort(); } catch(e){}
+      res(null);
+    }, 7000);
+    var opts = {cache:'no-store'};
+    if (ctl) opts.signal = ctl.signal;
+    fetch(API, opts)
+      .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(j){
+        clearTimeout(timer);
+        var list = (j && j.value && j.value.list) || [], out = [];
+        list.forEach(function(it){
+          var dg = String(it.lotteryDrawResult || '').replace(/[^0-9]/g, '');
+          if (dg.length < 5) return;
+          var iss = String(parseInt(it.lotteryDrawNum, 10));
+          if (!iss || iss === 'NaN') return;
+          out.push([iss, String(it.lotteryDrawTime || '').slice(0, 10), dg.slice(0, 5)]);
+        });
+        res(out);
+      })
+      .catch(function(){ clearTimeout(timer); res(null); });
+  });
+}
+
+/* 合并：云端数据为底，官网 30 期覆盖同名期号 */
+function mergeData(base, recs){
+  var map = {}, arr = [], i, keys, changed = false;
+  for (i = 0; i < base.length; i++) map[base[i][0]] = base[i];
+  var lastOld = base.length ? base[base.length - 1][0] : '';
+  for (i = 0; i < recs.length; i++){
+    if (!map[recs[i][0]]) changed = true;
+    map[recs[i][0]] = recs[i];
+  }
+  keys = Object.keys(map).sort(function(a, b){ return (+a) - (+b); });
+  for (i = 0; i < keys.length; i++) arr.push(map[keys[i]]);
+  var lastNew = arr.length ? arr[arr.length - 1][0] : '';
+  return {arr: arr, changed: changed && (lastNew !== lastOld), last: lastNew};
+}
 
 function load(){
+  document.getElementById('meta').textContent = '加载数据中…';
   fetch('data/pl5.json?t=' + Date.now(), {cache:'no-store'})
     .then(function(r){
       if(!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     })
     .then(function(js){
-      ARR = js;
-      ARR4 = js.map(function(x){
-        var s = x[2];
-        return [+s[0], +s[1], +s[2], +s[3]];
-      });
-      boot();
+      ARR = js.map(function(r){ return [String(parseInt(r[0], 10)), r[1], r[2]]; });
+      buildArr4(); boot();
+      return fetchLive();
+    })
+    .then(function(recs){
+      if (!recs || !recs.length) return;
+      var m = mergeData(ARR, recs);
+      SRC = 'api';
+      if (m.changed){
+        ARR = m.arr; buildArr4(); boot();
+      } else {
+        setMeta();
+      }
     })
     .catch(function(e){
       document.getElementById('meta').textContent = '数据加载失败：' + e.message;
@@ -218,14 +282,21 @@ function compute(arr4){
 /* ============ 渲染 ============ */
 function c2(x){ return '' + x.w + x.s; }
 
-function boot(){
-  var n = ARR4.length;
-  var lastIssue = ARR[n - 1][0], lastDate = ARR[n - 1][1];
-  var target = '' + (parseInt(lastIssue, 10) + 1);
-  var r = compute(ARR4);
+function setMeta(){
+  var n = ARR.length, last = ARR[n - 1];
+  var target = '' + (parseInt(last[0], 10) + 1);
+  var tag = (SRC === 'api')
+    ? '<b>● 官网直连</b>'
+    : '<i>○ 云端缓存</i>';
+  document.getElementById('meta').innerHTML =
+    '数据 ' + n + ' 期 ｜ 最新 ' + last[0] + '（' + last[1] + '）｜ 目标期 ' + target +
+    ' ｜ ' + tag + '<span id="upd" title="重新联网">🔄</span>';
+  document.getElementById('upd').onclick = function(){ load(); };
+}
 
-  document.getElementById('meta').textContent =
-    '数据 ' + n + ' 期 ｜ 最新 ' + lastIssue + '（' + lastDate + '）｜ 目标期 ' + target;
+function boot(){
+  setMeta();
+  var r = compute(ARR4);
 
   var card = document.getElementById('sigCard');
   var st = document.getElementById('sigState');
@@ -254,14 +325,17 @@ function boot(){
       '<span class="vl" style="color:#ffc857">' + r.last4.join('') + '</span>' +
     '</div>';
 
+  var pc = document.getElementById('pickCard');
   if (r.sig){
-    document.getElementById('pickCard').style.display = 'block';
+    pc.style.display = 'block';
     document.getElementById('p14grid').innerHTML = r.top6.map(function(x, i){
       return '<div class="pk14 ' + (i === 0 ? 'top1' : '') + '">' +
              '<b>' + c2(x) + '</b>' +
              '<i>万' + x.w + ' 十' + x.s + ' ｜ ' + x.score.toFixed(1) + '</i>' +
              '</div>';
     }).join('');
+  } else {
+    pc.style.display = 'none';
   }
 
   renderStats();
@@ -285,8 +359,8 @@ function renderStats(){
 function renderHist(){
   var n = ARR4.length, K = 30, rows = [];
   for (var e = n - K; e < n; e++){
+    if (e < 120) continue;
     var sub = ARR4.slice(0, e);
-    if (sub.length < 120) continue;
     var r = compute(sub);
     var act = ARR4[e];
     var hit = r.top6.some(function(x){ return x.w === act[0] && x.s === act[3]; });
