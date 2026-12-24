@@ -389,7 +389,9 @@ function onRecs(recs){
       setSrc("wait", "⚠ 官网返回空数据 · 15 秒后重试（" + retry + "/" + MAXRETRY + "）");
       timer = setTimeout(doFetch, 15000);
     } else {
-      setSrc("err", "⚠ 官网返回空数据，当前为快照（截至 " + lastOld + "）<button onclick=\"retryNow()\">重新联网</button>");
+      setSrc("wait", "⚠ 官网返回空数据，当前为快照（截至 " + lastOld + "）· 每 60 秒自动重查 · 上次 " + nowStr() +
+        ' <button onclick="retryNow()">立即重查</button>');
+      timer = setTimeout(doFetch, 60000);
     }
     return;
   }
@@ -417,8 +419,9 @@ function onRecs(recs){
         retry + "/" + MAXRETRY + "）· 抓取 " + nowStr());
       timer = setTimeout(doFetch, 15000);
     } else {
-      setSrc("wait", "🟡 官网最新仍是 " + newest + "（尚未开奖或未更新）" +
-        '<button onclick="retryNow()">重新联网</button>');
+      setSrc("wait", "🟡 官网最新仍是 " + newest + "（新一期还没开出）· 每 60 秒自动重查 · 上次 " + nowStr() +
+        ' <button onclick="retryNow()">立即重查</button>');
+      timer = setTimeout(doFetch, 60000);
     }
   }
 }
