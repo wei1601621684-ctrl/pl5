@@ -99,6 +99,7 @@ td.k{color:#cfe0ff;text-align:left;font-size:13.5px}
 
 <div id="status">正在初始化…</div>
 <div id="app"></div>
+<div id="bt60"></div>
 
 <div class="foot">
   本页为单文件离线版，历史数据已内嵌，可完全脱离电脑使用。<br>
@@ -781,9 +782,181 @@ function applySilent(recs, from) {
   var added = mergeRemote(recs);
   updateHead();
   try { render(); } catch (e) { }
+  setTimeout(bt60Run, 120);
   var last = DATA[DATA.length - 1];
   setStatus("✅ 已自动同步" + from + "数据：共 " + DATA.length + " 期（新增 " + added + " 期），最新 " +
     last.iss + " 期（" + last.date + " · " + last.n.join(" ") + "）。");
+}
+
+/* ============================================================
+   ⑥ 最近 N 期实际开奖对照（前向回测）
+   唯一原则：算第 e 期时，全局 DATA 只保留前 e 期，绝不看当期末来。
+   做法：DATA = full.slice(0,e) → 调 buildAll() → 还原 DATA → 与 full[e] 比对。
+   ============================================================ */
+var BT_N = 60;
+var btCache = { key: "", html: "" };
+var btRows = [];
+
+function bt60Run() {
+  var box = document.getElementById("bt60");
+  if (!box || !DATA.length) return;
+  var last = DATA[DATA.length - 1];
+  var key = DATA.length + "|" + last.iss + "|" + BT_N;
+  if (btCache.key === key) { box.innerHTML = btCache.html; bt60Table("all"); return; }
+
+  var full = DATA, N = full.length;
+  var start = Math.max(80, N - BT_N);
+  var total = N - start;
+  var idx = start, out = [], t0 = Date.now();
+
+  box.innerHTML = '<div class="card"><h2>⑥ 最近 ' + total + ' 期实际开奖对照</h2>' +
+    '<p class="hint" id="bt60msg">正在逐期前向回测 0/' + total + ' …（约 1~3 秒）</p></div>';
+
+  function step() {
+    var b = 0;
+    while (idx < N && b < 5) {
+      var e = idx++;
+      DATA = full.slice(0, e);
+      var R;
+      try { R = buildAll(); } catch (err) { DATA = full; continue; }
+      DATA = full;
+      var act = full[e].n;
+      var bets = R.bets.map(function (x) { return x.nums; });
+      var r3 = [0, 1, 2, 3, 4].map(function (p) { return R.rank[p].slice(0, 3); });
+      var ph = [0, 1, 2, 3, 4].map(function (p) { return r3[p].indexOf(act[p]) >= 0; });
+      var picks = R.picks.map(function (x) { return [x.w, x.s]; });
+      out.push({
+        iss: full[e].iss, date: full[e].date, act: act,
+        betHit: bets.some(function (v) { return v.join("") === act.join(""); }),
+        pairHit: bets.some(function (v) { return v[0] === act[0] && v[3] === act[3]; }),
+        ph: ph, phc: ph.filter(Boolean).length,
+        t5: picks,
+        t5hit: picks.some(function (x) { return x[0] === act[0] && x[1] === act[3]; }),
+        win: picks.some(function (x) { return x[0] === act[0]; }),
+        sin: picks.some(function (x) { return x[1] === act[3]; })
+      });
+      b++;
+    }
+    DATA = full;
+    var msg = document.getElementById("bt60msg");
+    if (msg) msg.textContent = "正在逐期前向回测 " + (idx - start) + "/" + total + " …";
+    if (idx < N) { setTimeout(step, 0); return; }
+    btRows = out;
+    var html = bt60HTML(out, full, start, Date.now() - t0);
+    btCache = { key: key, html: html };
+    box.innerHTML = html;
+    bt60Table("all");
+  }
+  setTimeout(step, 0);
+}
+
+function bt60HTML(rows, full, start, ms) {
+  var n = rows.length;
+  var c = function (f) { return rows.filter(f).length; };
+  var betHit = c(function (r) { return r.betHit; });
+  var pairHit = c(function (r) { return r.pairHit; });
+  var t5hit = c(function (r) { return r.t5hit; });
+  var winN = c(function (r) { return r.win; });
+  var sinN = c(function (r) { return r.sin; });
+  var phSum = rows.reduce(function (a, r) { return a + r.phc; }, 0);
+  var each = [0, 1, 2, 3, 4].map(function (p) { return c(function (r) { return r.ph[p]; }); });
+  var POSN = ["万", "千", "百", "十", "个"];
+  var p = function (a, b) { return b ? (a / b * 100).toFixed(1) : "0.0"; };
+
+  var H = [];
+  H.push('<div class="card hi"><h2>⑥ 最近 ' + n + ' 期实际开奖对照</h2>');
+  H.push('<p class="hint">' + full[start].iss + ' ~ ' + full[start + n - 1].iss +
+    ' · 逐期只用该期<b>之前</b>的历史算，不看当期 · 耗时 ' + (ms / 1000).toFixed(1) + ' 秒</p>');
+
+  H.push('<div class="pillwrap">' +
+    '<span class="pill">一四位Top5 中 <b>' + t5hit + '</b>/' + n + '＝' + p(t5hit, n) + '%</span>' +
+    '<span class="pill">随机 <b>5.0</b>%</span>' +
+    '<span class="pill">定位3码均中 <b>' + (phSum / n).toFixed(2) + '</b> 位</span>' +
+    '<span class="pill">随机 <b>1.50</b></span>' +
+    '<span class="pill">单注五码中 <b>' + betHit + '</b></span>' +
+    '<span class="pill">单注一四位对 <b>' + pairHit + '</b></span>' +
+    '</div>');
+
+  H.push('<h3>三个口径的成绩</h3>');
+  H.push('<table>' +
+    '<tr><th>口径</th><th>本期命中</th><th>命中率</th><th>随机基准</th><th>结论</th></tr>' +
+    '<tr><td class="k">一四位 Top5（5 组）</td><td class="mono">' + t5hit + '/' + n + '</td>' +
+    '<td class="mono">' + p(t5hit, n) + '%</td><td class="dim">5.0%</td>' +
+    '<td class="' + (t5hit / n >= 0.05 ? 'ok' : 'warnnum') + '">' + (t5hit / n >= 0.05 ? '不低于随机' : '低于随机') + '</td></tr>' +
+    '<tr><td class="k">万位落进 Top5</td><td class="mono">' + winN + '/' + n + '</td>' +
+    '<td class="mono">' + p(winN, n) + '%</td><td class="dim">50%</td>' +
+    '<td class="' + (winN / n >= 0.5 ? 'ok' : 'warnnum') + '">' + (winN / n >= 0.5 ? '达标' : '偏低') + '</td></tr>' +
+    '<tr><td class="k">十位落进 Top5</td><td class="mono">' + sinN + '/' + n + '</td>' +
+    '<td class="mono">' + p(sinN, n) + '%</td><td class="dim">50%</td>' +
+    '<td class="' + (sinN / n >= 0.5 ? 'ok' : 'warnnum') + '">' + (sinN / n >= 0.5 ? '达标' : '偏低') + '</td></tr>' +
+    '<tr><td class="k">定位 3 码（每位 3/10）</td><td class="mono">' + phSum + '</td>' +
+    '<td class="mono">' + (phSum / n).toFixed(2) + ' 位/期</td><td class="dim">1.50 位</td>' +
+    '<td class="' + (phSum / n >= 1.5 ? 'ok' : 'warnnum') + '">' + (phSum / n >= 1.5 ? '略高于随机' : '等于随机') + '</td></tr>' +
+    '<tr><td class="k">三注单注（五位全中）</td><td class="mono">' + betHit + '/' + n + '</td>' +
+    '<td class="mono">' + p(betHit, n) + '%</td><td class="dim">0.003%</td>' +
+    '<td class="dim">' + (betHit ? '出现' : '未出现') + '</td></tr>' +
+    '</table>');
+
+  H.push('<h3>各位置 3 码命中率</h3><table><tr><th>位置</th>' +
+    POSN.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' +
+    '<tr><td class="k">命中率</td>' +
+    each.map(function (v) {
+      return '<td class="mono ' + (v / n >= 0.3 ? 'ok' : 'warnnum') + '">' + p(v, n) + '%</td>';
+    }).join('') + '</tr>' +
+    '<tr><td class="k">命中期数</td>' +
+    each.map(function (v) { return '<td class="mono dim">' + v + '</td>'; }).join('') + '</tr>' +
+    '</table><p class="dim" style="margin:6px 0 0">每位随机基准 30%。</p>');
+
+  var verdict;
+  if (t5hit / n > 0.06) verdict = '<div class="good">这一段的 Top5 高于随机基准，说明公式在这段有效。</div>';
+  else if (t5hit / n >= 0.04) verdict = '<div class="good">这一段的 Top5 基本贴着随机基准（5%），没有明显偏离。</div>';
+  else verdict = '<div class="warn">这一段的 Top5 <b>低于</b>随机基准 5%，说明公式在这 60 期里没抓住规律，' +
+    '按 Top5 下注会亏（保本需 5.26%）。</div>';
+  H.push(verdict);
+
+  H.push('<h3>逐期对照</h3>');
+  H.push('<div class="pillwrap" style="margin:4px 0 6px">' +
+    '<span class="pill" style="cursor:pointer" onclick="bt60Table(\'all\')">全部</span>' +
+    '<span class="pill" style="cursor:pointer" onclick="bt60Table(\'t5\')">只看 Top5 中</span>' +
+    '<span class="pill" style="cursor:pointer" onclick="bt60Table(\'pair\')">只看单注一四位对</span>' +
+    '</div>');
+  H.push('<div id="bt60tbl"></div>');
+  H.push('<p class="dim" style="margin:8px 0 0">“3码”一列按 万·千·百·十·个 顺序，√＝该位实开数字在系统给的 3 码里。</p>');
+  H.push('</div>');
+  return H.join('');
+}
+
+function bt60Table(kind) {
+  var el = document.getElementById("bt60tbl");
+  if (!el) return;
+  var rows = btRows;
+  if (kind === "t5") rows = rows.filter(function (r) { return r.t5hit; });
+  if (kind === "pair") rows = rows.filter(function (r) { return r.pairHit; });
+  if (!rows.length) {
+    el.innerHTML = '<p class="dim" style="padding:10px 0">这 60 期里没有符合该条件的期数。</p>';
+    return;
+  }
+  var H = [];
+  H.push('<table><tr><th>期号</th><th>实开</th><th>3码</th><th>一四位 Top5</th></tr>');
+  rows.forEach(function (r) {
+    var cls = r.t5hit ? 'ok' : (r.phc >= 2 ? 'dim' : 'dim');
+    H.push('<tr>' +
+      '<td class="k" style="font-size:12.5px;line-height:1.3">' + r.iss +
+      '<br><span class="dim" style="font-size:10.5px">' + (r.date || "").slice(5) + '</span></td>' +
+      '<td class="mono" style="font-size:15px;color:#ffd166;letter-spacing:1px">' + r.act.join("") + '</td>' +
+      '<td class="mono" style="font-size:12px;letter-spacing:0">' +
+      r.ph.map(function (v) {
+        return v ? '<span class="ok">√</span>' : '<span style="color:#44597d">·</span>';
+      }).join("") + '</td>' +
+      '<td class="mono" style="font-size:11px;letter-spacing:0;color:' +
+      (r.t5hit ? '#7ee0b0' : '#8fa8cc') + '">' +
+      r.t5.map(function (x) {
+        var hit = (x[0] === r.act[0] && x[1] === r.act[3]);
+        return hit ? '<b class="ok">' + x[0] + x[1] + '</b>' : (x[0] + '' + x[1]);
+      }).join(" ") + '</td></tr>');
+  });
+  H.push('</table>');
+  el.innerHTML = H.join('');
 }
 
 function boot() {
@@ -797,6 +970,7 @@ function boot() {
       '<div class="card"><h2>计算出错</h2><p class="dim">' + (e && e.message ? e.message : e) + "</p></div>";
   }
   autoSync();
+  setTimeout(bt60Run, 260);
 }
 document.getElementById("btnUpd").onclick = netUpdate;
 document.getElementById("btnQuick").onclick = quickFill;
